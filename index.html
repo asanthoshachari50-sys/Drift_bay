@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drift Bay · Tideplay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#103e58;font:600 16px system-ui,sans-serif;background:#9fe5fb;user-select:none;overflow:hidden}
+canvas,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}main,header{pointer-events:none;text-align:center}
+header{position:fixed;inset:clamp(16px,4vh,40px) 4vw auto;display:flex;align-items:center;gap:10px;z-index:3}
+b{margin-right:auto;font-size:22px;letter-spacing:-1px;display:flex;align-items:center;gap:8px;font-weight:900}
+svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+b svg{width:38px;height:38px}
+button{color:inherit;cursor:pointer;background:#ffffffb8;pointer-events:auto;border:1px solid #fff9;border-radius:40px;min-width:46px;height:46px;display:inline-flex;align-items:center;justify-content:center;transition:.2s;font:inherit;box-shadow:0 3px 0 #10426020}
+button:hover{transform:translateY(-2px);background:white}button:active{transform:translateY(2px)}
+h1{font:italic 1000 min(15vh,17vw) Arial,sans-serif;letter-spacing:.002em;margin:0;line-height:1;-webkit-text-stroke:.012em;text-shadow:0 .045em #fff9;transform:rotate(-4deg)}
+#title{position:absolute;top:16%;width:100%}
+#title p{font-size:clamp(14px,2vh,20px);margin:2.5vh 0 0;letter-spacing:.02em}
+#play{position:absolute;bottom:10%;left:0;right:0;margin:auto;width:min(230px,60vw);height:clamp(50px,8vh,70px);font-size:21px;gap:12px;background:#ffdb66;border:2px solid #fff4a7;box-shadow:0 5px #dd942f,0 12px 25px #00567750;font-weight:850}
+#play:hover{background:#ffe890}
+[hidden]{display:none!important}
+#score{margin-right:auto;background:#ffffffc9;border-radius:25px;padding:9px 16px;font-size:18px}
+#tip{position:absolute;bottom:6%;width:100%;color:white;text-shadow:0 2px 5px #014660}
+dialog{border:none;border-radius:30px;text-align:center;color:inherit;padding:32px;width:min(360px,90vw);background:#f6fffe}
+dialog::backdrop{background:#07304769;backdrop-filter:blur(5px)}
+dialog button{background:#ffda66;width:100%;margin-top:10px}#home{background:#d4efef}h2{margin:0}dialog p{font-weight:500;line-height:1.6}
+@media(max-width:600px){#title{top:21%}#title p{margin-top:2vh}b{font-size:19px}}
+@media(max-height:500px){#title{top:12%}#play{bottom:6%}}
+</style>
+<canvas aria-label="A paper boat sailing through a mountain bay"></canvas>
+<header>
+<b id="brand"><svg viewBox="0 0 36 36" stroke-width="4" style="stroke-width:4"><path d="M3 14Q14 15 18 5Q30 6 32 15M3 21Q13 25 21 17Q26 13 33 21M6 28Q13 32 21 26Q25 23 30 28"/></svg>Tideplay</b>
+<span hidden id="score"></span>
+<button id="sound" aria-label="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
+<button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3"/></svg></button>
+<button hidden id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path style="stroke-width:4" d="M8 6V18M16 6V18"/></svg></button>
+</header>
+<main>
+<div id="title"><h1>Drift Bay</h1><p>Catch the stars. Ride the tide.</p></div>
+<button id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></svg>Set sail</button>
+<div id="tip" aria-live="polite"></div>
+</main>
+<dialog><h2></h2><p></p><button id="resume">Resume</button><button id="home">Return to bay</button></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d'),modal=$('dialog');
+const {sin,cos,PI,min,max,abs}=Math,clamp=(a,x,b)=>max(a,min(x,b));
+let W,H,F,horizon,range,clock=0,distance=0,x=0,aim=0,playing=false,points=0,age=0,stars=[],sparks=[],keys={},audio,enabled=false;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resize(){
+ W=innerWidth;H=innerHeight;
+ const d=min(2,devicePixelRatio);
+ canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);
+ F=H*.86;horizon=.445*H;range=W*4/F*.39;
+}
+onresize=resize;resize();
+function poly(color,...v){
+ ctx.beginPath();for(let i=0;i<v.length;i+=2)ctx.lineTo(v[i],v[i+1]);
+ ctx.closePath();ctx.fillStyle=color;ctx.fill();
+}
+function oval(c,x,y,w,h){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,PI*2);ctx.fill()}
+function wash(y,h,...colors){
+ let g=ctx.createLinearGradient(0,y,0,y+h);colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));ctx.fillStyle=g;ctx.fillRect(0,y,W,h)
+}
+let seed=18;
+function rnd(){return (seed=seed*16807%2147483647)/2147483647}
+function sky(){
+ wash(0,horizon,'#79caff','#b7efff','#fff9d9');
+ seed=12;
+ for(let i=0;i<14;i++){
+  let u=((rnd()*1.4+clock*.002)%1.4-.2)*W,v=(.07+rnd()*.35)*H,r=H*(.012+.026*rnd());
+  if(abs(u-W/2)<W*.23&&v<H*.37){for(let j=0;j<7;j++)rnd();continue;}
+  for(let j=-3;j<=3;j++)oval('#fffdf2',u+j*r*.83,v,r*1.6,r*(2.1-abs(j)*.58));
+ }
+ for(let i=0;i<3;i++){
+  let u=W*.74+i*H*.04,v=H*(((W<H)?.155:.32)+sin(i*4)*.022),d=H*.013;
+  ctx.strokeStyle='#356882';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(u-d,v-d*.4);ctx.quadraticCurveTo(u,v-d*.25,u,v+d*.25);ctx.quadraticCurveTo(u,v-d*.25,u+d,v-d*.5);ctx.stroke()
+ }
+ for(let k=0;k<3;k++)for(let j=-1;j<16;j++){
+  let u=(j+rnd())*W/14,r=(abs(u/W-.5)*.24+.02)*H*(.6+rnd())*(1-k*.24),v=horizon-r,b=W*.14;
+  poly(['#accada','#75b6ce','#428fae'][k],u-b,horizon,u,v,u+b,horizon);
+  poly(['#c4dce2','#8fcad9','#5aa9ba'][k],u-b,horizon,u,v,u-b*.19,horizon);
+ }
+}
+// Perspective camera looks down the positive z axis, one unit above the lake.
+function project(u,y,z){return [W*.5+(u-x*range*.14)*F/z,horizon+(1-y)*F/z]}
+function shore(side,z,i){
+ let scale=F/z,edge=W*.5+side*scale*(range*1.55+1+sin(i)*.38-x*range*.14),v=horizon+scale;
+ if((edge-W*.5)*side>W*.53)return;
+ ctx.save();ctx.translate(edge,v);ctx.scale(side*scale,scale);
+ oval('#11758555',2,.04,2.2,.21);oval('#cdfaf0',2,0,2.07,.09);
+ poly('#a38d80',0,0,.48,-.39,2,-.64,6,0);poly('#ffd692',0,0,.47,-.39,.77,0);
+ poly('#8bc962',.09,-.1,.8,-.58,3,-.85,6,-.06);
+ seed=10000+i*3471+side*234;
+ for(let n=0;n<10;n++){
+  let u=.53+n*.32,h=.5+rnd()*1.35;
+  poly('#584657',u-.048,-.22,u,-h,u+.05,-.22);
+  for(let k=0;k<3;k++){
+   let w=h*(.23-.045*k),a=-.32-h*k*.24;
+   poly(['#136969','#117b70','#239476'][k],u-w,a,u,a-h*.52,u+w,a);
+   poly(['#27936f','#41ae77','#74ca72'][k],u-w,a,u,a-h*.52,u,a);
+  }
+ }
+ ctx.restore()
+}
+function diamond(u,v,r){
+ poly('#fffde1',u-r,v,u-r*.2,v-r*.2,u,v-r*1.6,u+r*.2,v-r*.2,u+r,v,u+r*.2,v+r*.2,u,v+r*1.6,u-r*.2,v+r*.2)
+}
+function water(){
+ wash(horizon,H-horizon,'#a9f2e7','#36ced0','#0b99b4','#087499');
+ seed=48;
+ for(let i=0;i<420;i++){
+  let z=1.4+22*rnd(),s=F/z,u=((rnd()*W+sin(clock+i)*s*.06)%W+W)%W,v=horizon+F/(1.4+(z-1.4+22-distance%22)%22),r=(v-horizon)*(.05+rnd()*.36);
+  poly(i%2?'#c6ffff40':'#00799222',u-r,v,u,v-r*.09,u+r,v,u+r*.24,v+r*.06)
+ }
+ for(let i=0;i<54;i++){
+  let u=rnd()*W,v=horizon+rnd()*H*.55;
+  diamond(u,v,H*.006*max(0,sin(clock*1.8+i*57)))
+ }
+ for(let i=12;i>=0;i--){
+  let z=2+i*2.15-distance%2.15;
+  if(z>1){shore(-1,z,i+Math.floor(distance/2.15));shore(1,z+.6,i+Math.floor(distance/2.15)+33)}
+ }
+}
+function boat(){
+ let u=x*range,z=4,bob=.024*sin(clock*2.6),yaw=playing?(aim-x)*.65:.93+.09*sin(clock),size=playing?min(.79,W/H*1.15):min(1.1,W/H*1.85);
+ let [a,b]=project(u,0,z),r=F/z*size;
+ oval('#04577755',a,b,r*.71,r*.135);
+ for(let i=0;i<2;i++){
+  let f=(clock*.68+i*.5)%1;
+  ctx.strokeStyle='rgba(215,255,250,'+(1-f)+')';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(a,b,r*(.58+f*.56),r*(.11+f*.13),0,0,7);ctx.stroke()
+ }
+ function p(l,h,d){return project(u+size*(l*cos(yaw)+d*sin(yaw)),size*h+bob,z+size*(d*cos(yaw)-l*sin(yaw)))}
+ let A=p(0,.34,-.85),B=p(0,.34,.85),C=p(-.38,.18,0),D=p(.38,.18,0),E=p(0,0,-.46),G=p(0,0,.46),T=p(0,.66,0),L=p(-.2,0,0),R=p(.2,0,0);
+ poly('#a4cadd',...A,...C,...B,...D);
+ poly('#92674c',...p(-.014,.54,0),...p(0,.98,0),...p(.015,.98,0),...p(.018,.54,0));
+ poly('#ff5944',...p(0,.98,0),...p(-.28,.91,-.1),...p(0,.8,0));
+ poly('#fff6d6',...C,...T,...A);poly('#fffdf5',...C,...T,...B);
+ poly('#ffc467',...A,...T,...D);poly('#ffebaf',...B,...T,...D);
+ function left(){poly('#fffdf0',...A,...C,...L,...E);poly('#c6e0ed',...C,...B,...G,...L)}
+ function right(){poly('#fffdf5',...B,...D,...R,...G);poly('#d7eaf4',...D,...A,...E,...R)}
+ if(yaw>0){left();right()}else{right();left()}
+ poly('#edf8fc',...A,...E,...L);poly('#fffdf0',...A,...E,...R)
+}
+function star(pos,z,i){
+ let [a,b]=project(pos*range,0,z),r=min(W*.06,F/z*.19),v=b-r*(1.55+.23*sin(clock*2+i));
+ oval('#ffed8d88',a,b,r*.84,r*.15);
+ ctx.save();ctx.translate(a,v);ctx.rotate(.18*sin(clock+i));ctx.shadowBlur=18;ctx.shadowColor='#ffef78';
+ let pts=[];
+ for(let j=0;j<10;j++){let t=j*PI/5,s=j%2?.55:1;pts.push(r*s*sin(t),-r*s*cos(t))}
+ poly('#ffbc2d',...pts);ctx.shadowBlur=0;ctx.scale(.82,.82);poly('#ffed78',...pts);ctx.restore();
+ diamond(a-r*.78,v-r*.72,r*.21)
+}
+function note(n){
+ if(!enabled)return;
+ let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+ o.frequency.value=261.63*2**([0,2,4,7,9,12,14,16][n%8]/12);
+ g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.09,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+1.8);
+ o.connect(g).connect(audio.destination);o.start();o.stop(t+2)
+}
+$('#sound').onclick=()=>{
+ try{
+ audio??=new AudioContext();enabled=!enabled;
+ if(enabled){audio.resume();note(2)}else audio.suspend();
+ $('#waves').setAttribute('d',enabled?'M16 9Q19 12 16 15M19 5Q26 12 19 19':'M17 10l5 5m0-5-5 5');
+ $('#sound').ariaLabel=enabled?'Mute sound':'Enable sound'
+ }catch{$('#sound').ariaLabel='Audio unavailable';$('#sound').disabled=true}
+}
+function score(){
+ $('#score').textContent='⭐ '+points;
+}
+function start(active){
+ playing=active;x=aim=age=distance=points=0;keys={};sparks=[];
+ stars=[0,.55,.82,.16,-.5,-.85].map((p,i)=>({p,z:7+i*3.3}));
+ for(let id of ['brand','title','play','help'])$('#'+id).hidden=active;
+ for(let id of ['score','pause'])$('#'+id).hidden=!active;
+ $('#tip').textContent=active?'Drag to steer · ← →':'';score()
+}
+$('#play').onclick=()=>start(true);
+function info(){
+ keys={};
+ $('h2').textContent=playing?'Taking a breather':'How to play';
+ $('dialog p').textContent=(playing?points+(points===1?' star collected. ':' stars collected. '):'')+'Drag anywhere on the water or use the arrow keys to steer. Sail through stars to make music with sound on. Miss one? More are always ahead.';
+ $('#resume').textContent=playing?'Keep sailing':'Got it';$('#home').hidden=!playing;modal.showModal()
+}
+$('#pause').onclick=$('#help').onclick=info;
+$('#resume').onclick=()=>modal.close();
+$('#home').onclick=()=>{modal.close();start(false)};
+onkeydown=e=>{
+ if(modal.open)return;
+ if(['Escape','p',' '].includes(e.key)&&playing&&!e.repeat){e.preventDefault();info()}
+ else keys[e.key.toLowerCase()]=true
+};
+onkeyup=e=>keys[e.key.toLowerCase()]=false;
+document.onvisibilitychange=()=>{if(document.hidden&&playing&&!modal.open)info()};
+function steer(e){if(playing)aim=clamp(-1,(e.clientX/W-.5)/.3354,1)}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);steer(e)};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))steer(e)};
+function step(dt){
+ age+=dt;distance+=dt*1.54;
+ if(age>6)$('#tip').textContent='';
+ let dir=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.a));
+ aim=clamp(-1,aim+dt*dir*1.5,1);x+=(aim-x)*(1-Math.exp(-dt*8));
+ for(let s of stars){
+  s.z-=dt*1.54;
+  if(abs(s.z-4)<.55&&abs(s.p-x)<.235){
+   points++;score();note(points-1);
+   let [a,b]=project(x*range,.22,4);
+   for(let i=0;i<14;i++)sparks.push({a,b,t:0,i});
+   s.z=0
+  }
+  if(s.z<1.55){
+   let last=stars.reduce((a,b)=>a.z>b.z?a:b);
+   s.z=last.z+3.3;s.p=clamp(-.9,last.p+Math.random()*1.65-.825,.9)
+  }
+ }
+ sparks=sparks.filter(p=>(p.t+=dt)<.8)
+}
+let prev=performance.now();
+function frame(now){
+ let dt=min(.06,(now-prev)/1000);prev=now;
+ if(!modal.open){
+  if(!reduced||playing)clock+=dt;
+  if(playing)step(dt);
+  sky();water();
+  if(playing)stars.sort((a,b)=>b.z-a.z).forEach((s,i)=>star(s.p,s.z,i));
+  else {star(-.83,5,0);star(.85,5.6,1);star(.52,8,2);star(-.72,10,3)}
+  boat();
+  for(let {a,b,t,i} of sparks)diamond(a+sin(i*2.4)*t*120,b+cos(i*2.4)*t*110-t*58,9*(1-t/.8))
+ }
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
