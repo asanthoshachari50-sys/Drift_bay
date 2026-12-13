@@ -34,18 +34,36 @@ dialog button{background:#ffda66;width:100%;margin-top:10px}#home{background:#d4
 #title{animation:rise .6s ease-out both}
 @keyframes rise{from{opacity:0;translate:0 18px}to{opacity:1;translate:0 0}}
 }
+h1{font-size:min(15.3vh,16.3vw);text-transform:uppercase;letter-spacing:-.045em;color:#fffdf3;-webkit-text-stroke:.085em #0a3552;paint-order:stroke fill;text-shadow:0 .068em #0a3552,0 .10em #1383a0,0 .135em 0 #ffffffae;transform:rotate(-5deg) skew(-3deg)}
+h1 em{color:#ffda51}
+#title{top:14%}#title p{margin-top:4vh;background:none;font-weight:800;letter-spacing:.012em;text-shadow:0 1px white}
+#modes{position:absolute;left:50%;transform:translateX(-50%);bottom:18%;display:flex;padding:4px;background:#09394ede;border:1px solid #ffffff5c;border-radius:32px;gap:2px;width:min(292px,85vw)}
+#modes button{font-size:15px;font-weight:800;flex:1;background:transparent;color:white;box-shadow:none;border:0;height:40px}
+#modes button[aria-pressed=true]{background:#fffff5;color:#103e58}
+#play{bottom:7%;width:min(290px,84vw);height:clamp(46px,7.5vh,68px);background:linear-gradient(#ffe776,#ffbd32);border:2px solid #fff1a5;color:#103448;box-shadow:0 5px #d78022,0 10px 20px #00355060}
+#record{position:absolute;bottom:2.1%;width:100%;color:#e7ffff;text-shadow:0 1px 4px #003441;font-size:13px}
+#life{color:#f64a4c;text-shadow:0 1px white;font-size:23px;letter-spacing:2px;background:#fff9;border-radius:30px;padding:4px 12px}
+#ability{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);height:38px;padding:0 16px;font-size:14px;color:white;background:#073752ca}
+#score{white-space:pre;background:#103e58ed;color:#ffdf62;font-weight:850}
+@media(max-width:640px){#title{top:19%}#title p{font-size:14px;margin-top:2.6vh}header{gap:6px}#score,#life{font-size:15px;padding:9px 10px}#ability{bottom:11%}}
+@media(max-height:610px){#modes{bottom:5%;left:26%;width:42%;height:49px}#play{bottom:6%;left:53%;width:40%;margin:0}#record{display:none}#title{top:12%}#title p{margin-top:2vh}#ability{bottom:4%;left:14%}#route{margin-top:12px;width:158px;font-size:12px}}
+@media(max-width:360px){header{gap:4px}header button{min-width:40px;height:40px}#score,#life{padding:8px;font-size:14px}#title p{font-size:13px}}
+@media(max-height:610px) and (min-width:610px){#title{top:15%}#title p{padding:0}#ability{font-size:11px;padding:0 9px}#tip{font-size:12px}}
+@media(max-height:610px) and (max-width:609px){#route{margin-top:67px}#ability{bottom:14%;left:50%}}
 </style>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
 <header>
 <b id="brand"><svg viewBox="0 0 36 36" stroke-width="4" style="stroke-width:4"><path d="M3 14Q14 15 18 5Q30 6 32 15M3 21Q13 25 21 17Q26 13 33 21M6 28Q13 32 21 26Q25 23 30 28"/></svg>Tideplay</b>
 <span hidden id="score"></span>
-<span hidden id="speed"></span><button id="sound" aria-label="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
+<span hidden id="life"></span><span hidden id="speed"></span><button id="sound" aria-label="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
 <button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3"/></svg></button>
 <button hidden id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path style="stroke-width:4" d="M8 6V18M16 6V18"/></svg></button>
 </header>
 <main>
-<div id="title"><h1>Drift Bay</h1><p>Ride the waves. Chase the stars.</p></div>
-<button id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></svg>Set sail</button>
+<div id="title"><h1>Drift <em>Bay</em></h1><p id="tag">Dodge. Jump. Chase the tide.</p></div>
+<div id="modes"><button id="rush" aria-pressed="true">Bay Rush</button><button id="relax" aria-pressed="false">Free sail</button></div>
+<div id="record">Three lanes   •   Endless run</div><button hidden id="ability">↓ Shield</button>
+<button id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></svg><span id="action">Start run</span></button>
 <div hidden id="route"><span></span><progress max="126" value="0"></progress></div><div id="tip" aria-live="polite"></div>
 </main>
 <dialog><h2></h2><p></p><button id="resume">Resume</button><button id="home">Return to bay</button></dialog>
@@ -301,7 +319,7 @@ function surf(dt){
   pitch=clamp(-.32,(launchSpeed-8.5*flight)*.115,.38);
   if(altitude<=0){
    altitude=0;flight=-1;landTime=.64;spray(true);splashSound();
-   if(swell>-.4)swell=-.41
+   if(!rush&&swell>-.4)swell=-.41
   }
  }else{
   let rise=clamp(0,1-swell/1.05,1);
@@ -317,6 +335,7 @@ function surf(dt){
  trail=trail.filter(q=>age-q.t<2.1&&distance-q.d<3.8);
  drops=drops.filter(q=>{q.t+=dt;return q.t<q.vy/5.6});
  cruise+=dt*speed;
+ if(rush)return;
  const message=slow?'Steer clear!':flight>=0?(ringWon?'Ring jump  +3 ★':'Airborne!'):landTime>.34?'Splash!':age<1.4?'Drag to steer · Slide up to boost':swell>0&&swell<4.8?'Aim for the gold ring':age<11?'Dodge rocks and red buoys':'';
  if($('#tip').textContent!==message)$('#tip').textContent=message
 }
@@ -460,18 +479,224 @@ $('#sound').onclick=()=>{
 function score(){
  $('#score').textContent='⭐ '+points;
 }
+// Bay Rush uses distance-based rows. Every rock pattern has an open lane.
+// The rest of the game shares the hull, animation, audio and renderers.
+let rush=true,lane=0,rows=[],tokens=[],lives,guard,cooldown,invuln,streak,multiplier,
+    nextRow,rowIndex,safeLane,feedback,feedbackUntil,record=0,recordM=0,magnet,runScore,swipe;
+const spacing=.81;
+try{record=+localStorage.getItem('bay-rush-record')||0;recordM=+localStorage.getItem('bay-rush-distance')||0}catch{}
+function mode(flag){
+ rush=flag;
+ $('#rush').setAttribute('aria-pressed',String(flag));
+ $('#relax').setAttribute('aria-pressed',String(!flag));
+ $('#action').textContent=flag?'Start run':'Set sail';
+ $('#tag').textContent=flag?'Dodge. Jump. Chase the tide.':'Ride the waves. Chase the stars.';
+ $('#record').textContent=flag?(record?'Best run   •   '+record+' pts   /   '+recordM+' m':'Three lanes   •   Endless run'):'Three channels   •   No lives to lose'
+}
+$('#rush').onclick=()=>mode(true);$('#relax').onclick=()=>mode(false);
+function resetRun(){
+ lane=0;rows=[];tokens=[];lives=3;guard=cooldown=invuln=streak=magnet=runScore=0;
+ multiplier=1;nextRow=11;rowIndex=0;safeLane=0;feedback='';feedbackUntil=0;swipe=null;
+ if(playing&&rush){
+  speed=2.2;swell=1e7;stars=[];
+  for(let i=1;i<=3;i++)tokens.push({p:0,at:i*1.3,kind:'star'});
+  while(nextRow<39)addRow()
+ }
+ $('#modes').hidden=$('#record').hidden=playing;
+ $('#life').hidden=$('#ability').hidden=!(playing&&rush);
+ $('#speed').hidden=!playing||rush;
+ $('#route progress').hidden=rush;
+ $('#route span').textContent='';
+ $('#score').textContent=rush?'★ 0':'⭐ 0';
+ if(!playing)mode(rush);else if(rush)$('#tip').textContent='Follow the stars'
+}
+function addRow(){
+ const n=rowIndex++,at=nextRow;
+ let jump=n%5===1||n%9===6;
+ let before=safeLane;
+ if(!jump){
+  safeLane=n===0?-1:before===0?(Math.random()<.5?-1:1):0;
+ }
+ let blocked=jump?[]:n===0?[0]:[-1,0,1].filter(i=>i!==safeLane);
+ if(n>1&&!jump&&n%3===2)blocked=blocked.filter(i=>i===before);
+ rows.push({at,jump,blocked,passed:false});
+ for(let j=0;j<5;j++){
+  let kind=j===2&&n%6===2?'magnet':'star';
+  tokens.push({at:at-4.8+j*1.18,p:safeLane*spacing,kind,high:jump&&j>=3})
+ }
+ nextRow+=max(7.8,9.8-n*.1)
+}
+function flash(msg,duration=1){feedback=msg;feedbackUntil=age+duration}
+function moveRun(action){
+ if(!playing||!rush||finished||modal.open)return;
+ if(action==='up'){
+  if(flight>=0)return;
+  launchSpeed=3.55;flight=0;jumps++;spray(false);note(2)
+ }else if(action==='down'){
+  if(cooldown>0){flash('Shield ready in '+Math.ceil(cooldown)+'s',.7);return}
+  guard=2.4;cooldown=10;note(6);flash('Shield on',.72)
+ }else{
+  lane=clamp(-1,lane+action,1);aim=lane*spacing
+ }
+}
+function runStep(dt){
+ age+=dt;slow=max(0,slow-dt);guard=max(0,guard-dt);cooldown=max(0,cooldown-dt);
+ invuln=max(0,invuln-dt);magnet=max(0,magnet-dt);
+ speed+=((slow?1.1:min(3.95,2.2+distance*.009))-speed)*(1-Math.exp(-5*dt));
+ distance+=dt*1.54*speed;
+ x+=(aim-x)*(1-Math.exp(-dt*13));surf(dt);
+ const section=Math.floor(distance/42);
+ if(stage!==section%3){stage=section%3;flash(places[stage],1.15);note(7)}
+ while(nextRow<distance+37)addRow();
+ for(let t of tokens){
+  const d=t.at-distance;
+  if(t.taken||d<-.5)continue;
+  if(magnet>0&&t.kind==='star'&&d<3)t.p+=(x-t.p)*(1-Math.exp(-dt*6));
+  if(d<.38&&abs(t.p-x)<.36&&(!t.high||altitude>.35||magnet)){
+   t.taken=true;
+   if(t.kind==='magnet'){magnet=7;flash('Star magnet  ·  7s');note(7)}
+   else{
+    points++;streak++;multiplier=min(5,1+Math.floor(streak/8));runScore+=10*multiplier;
+    if(streak%8===0&&streak<=32)flash('Star streak  ×'+multiplier,.74);
+    note(points-1)
+   }
+   let [a,b]=screenPoint(x*range,.5+altitude*.6,0);
+   for(let i=0;i<10;i++)sparks.push({a,b,t:0,i})
+  }
+ }
+ for(let r of rows){
+  if(r.passed||r.at-distance>.12)continue;
+  r.passed=true;
+  let hit=r.jump?altitude<.42:r.blocked.some(i=>abs(x-i*spacing)<.406);
+  if(hit&&!guard&&!invuln){
+   lives--;invuln=1.32;slow=.53;streak=0;multiplier=1;bump();spray(true);
+   flash(r.jump?'Jump over the barrier!':'Dodge the rocks!',.95)
+  }else if(hit&&guard){flash('Shield save!',.63);note(3)}
+  else if(!hit&&r.jump){runScore+=50;flash('Clean jump  +50',.72);note(6)}
+ }
+ rows=rows.filter(r=>r.at>distance-2);tokens=tokens.filter(t=>!t.taken&&t.at>distance-.45);
+ sparks=sparks.filter(p=>(p.t+=dt)<.68);
+ let front=rows.find(r=>!r.passed),left=front.at-distance;
+ let hint=age<2.5?(lane===-1?'Follow the stars':'←  Swipe left or press ←'):age<4.6?'Swipe up or press ↑ to jump':age<8?'Swipe down for a shield':'';
+ if(front.jump&&left<speed*1.54*.78)hint='↑  Jump now';
+ else if(front.jump&&left<6)hint='Barrier ahead';
+ else if(!front.jump&&left<4.4&&front.blocked.includes(lane)){
+  let open=[-1,0,1].filter(i=>!front.blocked.includes(i)).sort((a,b)=>abs(a-lane)-abs(b-lane))[0];
+  hint=open<lane?'←  Move left':'Move right  →'
+ }
+ $('#tip').textContent=feedbackUntil>age&&left>2.5?feedback:hint;
+ let meters=Math.floor(distance*5),total=runScore+meters;
+ $('#score').textContent='★ '+total+'  ×'+multiplier;
+ $('#life').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);
+ $('#route span').textContent=places[stage]+'  ·  '+meters+' m';
+ $('#ability').textContent=(magnet?'Magnet '+Math.ceil(magnet)+'s  ·  ':'')+(guard?'Protected '+Math.ceil(guard)+'s':cooldown?'Shield '+Math.ceil(cooldown)+'s':'↓ Shield');
+ if(!lives){
+  finished=true;keys={};swipe=null;
+  const high=total>record;record=max(record,total);recordM=max(recordM,meters);
+  try{localStorage.setItem('bay-rush-record',record);localStorage.setItem('bay-rush-distance',recordM)}catch{}
+  $('h2').textContent=high?'New high score!':'Run complete';
+  $('dialog p').textContent=total+' points · '+meters+' m · '+points+' stars. Best score '+record+'.';
+  $('#resume').textContent='Run again';$('#home').hidden=false;modal.showModal()
+ }
+}
+// All course geometry shares one projection in WebGL and Canvas.
+function bend(d){
+ if(reduced)return 0;
+ return range*.64*sin(distance*.096)*Math.sin(clamp(0,d/23,1)*1.57)**2
+}
+function course(){
+ const track=spacing*range;
+ function patch(c,pts){
+  pts=pts.map(([u,y,d])=>[u+bend(d),y,d]);
+  if(paint)face3(c,pts.map(([u,y,d])=>[u,y,d+6+distance]));
+  else poly('#'+c.toString(16).padStart(6,'0'),...pts.flatMap(v=>screenPoint(...v)))
+ }
+ function panel(c,a,b,lo,hi,d){
+  patch(c,[[a,lo,d],[b,lo,d],[b,hi,d],[a,hi,d]])
+ }
+ for(let side of [-1,1])for(let i=0;i<36;i++){
+  let d=i*.86-distance%.86-.8,u=track*side*.5,w=.019*min(1,range);
+  patch(0xb5f3ec,[[u-w,.008,d],[u+w,.008,d],[u+w,.008,d+.38],[u-w,.008,d+.38]])
+ }
+ // Channel markers and hanging pennants change at each distance milestone.
+ let arch=42-distance%42;
+ if(arch<24){
+  let w=track*1.59,h=2.85;
+  for(let k of [-1,1]){
+   let a=w*k;
+   panel(0x56362b,a-.091,a+.091,0,h+.27,arch);
+   for(let y of [.22,2.13,2.65])panel(0xffbd39,a-.116,a+.116,y,y+.12,arch-.02)
+  }
+  for(let i=0;i<18;i++){
+   let a=i/9-1,b=(i+1)/9-1;
+   patch(i%2?0xff633c:0xffcf35,[[a*w,h+.2*a*a,arch],[b*w,h+.2*b*b,arch],[(a+b)*w/2,h-.27+.2*a*a,arch]])
+  }
+ }
+ let visible=[...rows,...tokens].filter(o=>o.at-distance<26&&!o.passed).sort((a,b)=>b.at-a.at);
+ for(let o of visible){
+  let d=o.at-distance;
+  if(o.kind){
+   let u=o.p*range,y=.38+.05*sin(o.at*3+clock*3)+(o.high?.68:0);
+   let r=min(.238,track*.176)*(o.kind==='magnet'?1.32:1);
+   if(o.kind==='star'){
+    const pt=i=>[u+r*(i%2?.55:1)*sin(i*PI/5),y+r*(i%2?.55:1)*cos(i*PI/5),d];
+    for(let i=0;i<10;i++)patch(i%2?0xffaa0a:0xffea4d,[pt(i),pt(i+1),[u,y,d-.12]]);
+   }else{
+    for(let j=0;j<18;j++){
+     let p=(i,f)=>[u+r*f*cos(PI*i/18),y-r*f*sin(PI*i/18),d];
+     patch(0xfb345b,[p(j,1),p(j+1,1),p(j+1,.48),p(j,.48)])
+    }
+    for(let k of [-1,1]){
+     let a=u+k*r*.74;
+     panel(0xff3053,a-r*.26,a+r*.26,y,y+r*.61,d);
+     panel(0xfff8ed,a-r*.26,a+r*.26,y+r*.61,y+r,d)
+    }
+   }
+  }else if(o.jump){
+   const w=track*1.47;
+   panel(0x432d37,-w,w,.025,.51,d);
+   panel(0xff5b28,-w,w,.086,.46,d-.01);
+   for(let j=0;j<12;j++){
+    let a=-w+j*w/6;
+    patch(0xfff3c8,[[a,.086,d-.02],[a+w*.086,.086,d-.02],[a+w*.16,.46,d-.02],[a+w*.074,.46,d-.02]])
+   }
+   for(let s of [-1,1])panel(0x173c4a,w*s-.075,w*s+.075,0,.66,d-.04);
+   for(let k of [-1,0,1]){
+    let a=k*track;
+    for(let s of [-1,1])patch(0xffd84c,[[a,.99,d],[a+s*.27,.74,d],[a+s*.27,.59,d],[a,.84,d]])
+   }
+  }else for(let k of o.blocked){
+   let u=k*track,r=min(track*.44,1.35),h=min(1.55,.68+r);
+   let A=[u-r,0,d],B=[u-r*.66,h*.76,d+.04],C=[u+.12*r,h,d],D=[u+r*.76,h*.71,d],E=[u+r,0,d],M=[u+.29*r,h*.44,d-.41*r],N=[u-.32*r,0,d-.5*r];
+   patch(0x26384c,[A,B,M,N]);patch(0x728595,[B,C,D,M]);patch(0x415668,[M,D,E,N]);
+   patch(0xaabac0,[B,C,[u,h*.76,d-.15*r]]);
+   let y=h*.44;
+   for(let s of [-1,1])patch(0xff7141,[[u-r*.25,y+s*.17,d-.52*r],[u-r*.25,y+s*.07,d-.52*r],[u+r*.25,y-s*.17,d-.52*r],[u+r*.25,y-s*.07,d-.52*r]])
+  }
+ }
+}
+function rushFX(){
+ if(guard>0){
+  let [a,b]=screenPoint(x*range,.53+altitude*.72,0),r=min(H*.143,W*.157);
+  ctx.save();ctx.lineWidth=3;ctx.strokeStyle='#adffff';ctx.fillStyle='#52f6ff33';ctx.beginPath();ctx.arc(a,b,r,0,PI*2);ctx.fill();ctx.stroke();ctx.restore()
+ }
+ if(invuln>1&&!reduced){ctx.fillStyle='#ff563623';ctx.fillRect(0,0,W,H)}
+}
+
+$('#ability').onclick=()=>moveRun('down');
 function start(active){
  resetSurf();playing=active;finished=false;stage=0;resize();speed=1;slow=throttle=0;spawn(true);x=aim=age=distance=points=0;keys={};sparks=[];
  stars=[0,.55,.82,.16,-.5,-.85].map((p,i)=>({p,z:7+i*3.3}));
  for(let id of ['brand','title','play','help'])$('#'+id).hidden=active;
  for(let id of ['score','speed','pause','route'])$('#'+id).hidden=!active;
- $('#tip').textContent=active?'Drag to steer · ← →':'';score()
+ $('#tip').textContent=active?'Drag to steer · ← →':'';score();resetRun()
 }
 $('#play').onclick=()=>start(true);
 function info(){
  keys={};throttle=0;
  $('h2').textContent=playing?'Taking a breather':'How to play';
  $('dialog p').textContent=(playing?points+(points===1?' star collected. ':' stars collected. '):'')+'Drag left or right to steer. Slide up to accelerate or down to slow down. You can also use the arrow keys. Waves launch you automatically. Aim for the gold rings to earn three stars each. Dodge buoys and rocks through three channels. A bump slows you briefly.';
+ if(rush)$('dialog p').textContent='Swipe left or right to follow the stars. Swipe up to jump striped barriers. Swipe down for a shield. Use the arrow keys or WASD on desktop. Rocks cost one heart. Magnets pull in nearby stars. Every eight stars increases your multiplier, up to ×5.';
  $('#resume').textContent=playing?'Keep sailing':'Got it';$('#home').hidden=!playing;modal.showModal()
 }
 $('#pause').onclick=$('#help').onclick=info;
@@ -480,14 +705,32 @@ $('#home').onclick=()=>{modal.close();start(false)};
 onkeydown=e=>{
  if(modal.open)return;
  if(['Escape','p',' '].includes(e.key)&&playing&&!e.repeat){e.preventDefault();info()}
- else keys[e.key.toLowerCase()]=true
+ else if(rush&&playing){
+  const cmd={a:-1,arrowleft:-1,d:1,arrowright:1,w:'up',arrowup:'up',s:'down',arrowdown:'down'}[e.key.toLowerCase()];
+  if(cmd){e.preventDefault();if(!e.repeat)moveRun(cmd)}
+ }else keys[e.key.toLowerCase()]=true
 };
 onkeyup=e=>keys[e.key.toLowerCase()]=false;
 document.onvisibilitychange=()=>{if(document.hidden&&playing&&!modal.open){info();ambience()}};
 let anchor;
-function steer(e){throttle=clamp(-.68,(anchor-e.clientY)/(H*.24),1);if(playing)aim=clamp(-1,(e.clientX/W-.5)/.3354,1)}
-canvas.onpointerdown=e=>{anchor=e.clientY;canvas.setPointerCapture(e.pointerId);steer(e)};
-canvas.onlostpointercapture=()=>throttle=0;
+function steer(e){
+ if(rush){
+  if(!swipe||swipe.done)return;
+  const dx=e.clientX-swipe.u,dy=e.clientY-swipe.v;
+  if(max(abs(dx),abs(dy))<min(30,W*.064))return;
+  swipe.done=true;
+  moveRun(abs(dx)>abs(dy)?Math.sign(dx):dy<0?'up':'down');return
+ }
+ throttle=clamp(-.68,(anchor-e.clientY)/(H*.24),1);if(playing)aim=clamp(-1,(e.clientX/W-.5)/.3354,1)}
+canvas.onpointerdown=e=>{swipe={u:e.clientX,v:e.clientY};anchor=e.clientY;canvas.setPointerCapture(e.pointerId);steer(e)};
+canvas.onpointerup=e=>{
+ if(rush&&swipe&&!swipe.done){
+  steer(e);
+  if(!swipe.done)moveRun(e.clientX<W*.33?-1:e.clientX>W*.67?1:'up')
+ }
+ swipe=null
+};
+canvas.onlostpointercapture=()=>{throttle=0;swipe=null};
 canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))steer(e)};
 function step(dt){
  age+=dt;drive(dt);distance+=dt*1.54*speed;
@@ -818,7 +1061,8 @@ function dolphins(){
 function objects(){
  let z=distance+6,u=x*range;
  ship();wave();dolphins();
- if(playing){
+ if(playing&&rush)course();
+ if(playing&&!rush){
   let o=obstacle,a=o.p*range,d=z+o.z-4;
   let r=min(.55,range*.24);
   if(o.rock){
@@ -893,24 +1137,25 @@ function frame(now){
  let dt=min(.06,(now-prev)/1000);prev=now;
  if(!modal.open){
   if(!reduced||playing)clock+=dt;
-  if(playing){step(dt);voyage()}
+  if(playing){if(rush)runStep(dt);else{step(dt);voyage()}}
   if(paint){
    ctx.clearRect(0,0,W,H);paint();
   }else{
   sky();water();dolphins();
-  if(playing)stars.sort((a,b)=>b.z-a.z).forEach((s,i)=>star(s.p,s.z,i));
+  if(playing&&rush)course();
+  else if(playing)stars.sort((a,b)=>b.z-a.z).forEach((s,i)=>star(s.p,s.z,i));
   else {star(-.83,5,0);star(.85,5.6,1);star(.52,8,2);star(-.81,10,3)}
-  if(playing&&(obstacle.z>=4||altitude>=.57))hazard();
+  if(playing&&!rush&&(obstacle.z>=4||altitude>=.57))hazard();
   if(swell>=0)wave();
   boat();
-  if(playing&&obstacle.z<4&&altitude<.57)hazard();
+  if(playing&&!rush&&obstacle.z<4&&altitude<.57)hazard();
   if(swell<0)wave();
   }
-  sprayFX();
+  sprayFX();if(playing&&rush)rushFX();
   for(let {a,b,t,i} of sparks)diamond(a+sin(i*2.4)*t*120,b+cos(i*2.4)*t*110-t*58,9*(1-t/.8))
  }
  ambience();
  requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+mode(true);requestAnimationFrame(frame)
 </script></html>
