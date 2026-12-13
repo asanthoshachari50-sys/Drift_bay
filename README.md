@@ -3,6 +3,16 @@ Game
 
 ## Drift Bay
 
+### Bay Rush
+
+Choose Start run for an endless three-lane course. Swipe left or right to change lanes, up to jump striped barriers, and down to trigger a 2.4-second shield with a 10-second cooldown. Arrow keys and WASD work too. Tap the sides to steer or the center to jump.
+
+Follow the stars around rocks. Each eight stars without a hit raises the multiplier up to ×5. Magnets attract stars for seven seconds. Losing all three hearts ends the run. The browser stores your best distance and score locally.
+
+### Free sail
+
+Choose Free sail on the title screen for the original voyage.
+
 Steer a 3D tugboat through a mountain lake and collect stars. Cross Pine Inlet, Amber Sound and Summit Cove at your own pace. Your best completed voyage score is saved in this browser.
 
 Open index.html in a modern browser, online or offline. No dependencies, build step, accounts or API keys are required.
