@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Drift Bay · Tideplay</title>
+<title>Drift Bay</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#103e58;font:600 16px system-ui,sans-serif;background:#9fe5fb;user-select:none;overflow:hidden}
 canvas,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}main,header{pointer-events:none;text-align:center}
@@ -74,19 +74,45 @@ dialog button{color:#103e58}
 @media(max-height:610px) and (max-width:560px){#modes{width:92%;left:50%;bottom:16%}#play{width:63%;left:0;right:0;margin:auto;bottom:4%}}
 @media(max-height:500px){#mixer{padding:12px 25px}#mixer label{margin-top:4px}#mixer p{display:none}dialog{padding:15px 22px}}
 #listen:disabled{opacity:.45;cursor:default}#mixer input{touch-action:pan-y}#mixer{overscroll-behavior:contain}
+/* Home overlay. The studio signature shares the menu lifecycle. */
+.spacer{margin-right:auto}
+main:has(#brand:not([hidden])){background:linear-gradient(180deg,#041e35a8,transparent 44%,transparent 65%,#031b31cc)}
+#title{top:max(80px,14vh);color:#fffef5}
+h1,.night h1{font:italic 900 min(13vh,15.6vw)/1 Arial,sans-serif;letter-spacing:-.06em;transform:none;filter:none;-webkit-text-stroke:0;text-shadow:0 3px 20px #09273555}
+h1 em{color:inherit;font-weight:400}
+#title #record{position:static;color:#fff;font:600 clamp(13px,1.8vh,18px)/1.3 system-ui;letter-spacing:.045em;margin:1vh 0 0;padding:0;background:none;text-shadow:0 1px 5px #031c30}
+#brand{position:absolute;display:flex;justify-content:center;align-items:center;gap:9px;width:100%;bottom:max(1.7vh,env(safe-area-inset-bottom));color:#fffdf2;font:650 11px/1 system-ui;text-transform:uppercase;letter-spacing:.24em;text-shadow:0 1px 5px #021826}
+#brand svg{width:32px;height:18px;stroke-width:2}
+#play{background:#ffcb71;border:0;box-shadow:0 4px 16px #06253638;font:700 18px system-ui;bottom:max(7vh,calc(env(safe-area-inset-bottom) + 32px))}
+#modes{background:#061f31c9;border-color:#ffffff50;bottom:calc(max(7vh,env(safe-area-inset-bottom) + 32px) + clamp(46px,7.5vh,68px) + 12px)}
+header button,#sound[aria-label="Mute sound"]{color:#fff;background:#0b293f80;border:1px solid #ffffff4d}
+header button:hover{background:#0b293fb8}
+@media(max-height:610px) and (min-width:561px){
+ #title{top:9vh}h1{font-size:min(12vh,9vw)}
+ #play,#modes{bottom:max(9vh,32px);height:46px}
+ #play{width:min(34%,250px);left:52%;right:auto;margin:0}
+ #modes{width:min(48%,360px);left:auto;right:50%;transform:none}
+ #modes button{height:36px}
+ #brand{bottom:6px}
+}
+@media(max-height:610px) and (max-width:560px){
+ #title{top:72px}h1{font-size:10vh}
+ #play{bottom:32px}#modes{bottom:86px}
+}
+@media(max-height:440px){#title #record{display:none}#title{top:15vh}header{inset:8px 2vw auto;gap:4px}header button{min-width:36px;height:36px}}
 </style>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
 <header>
-<b id="brand"><svg viewBox="0 0 36 36" stroke-width="4" style="stroke-width:4"><path d="M3 14Q14 15 18 5Q30 6 32 15M3 21Q13 25 21 17Q26 13 33 21M6 28Q13 32 21 26Q25 23 30 28"/></svg>Tideplay</b>
+<span class="spacer"></span>
 <span hidden id="score"></span>
 <span hidden id="life"></span><span hidden id="speed"></span><button id="tune" aria-label="Sound mixer"><svg viewBox="0 0 24 24"><path d="M5 3v5m0 5v8m7-18v10m0 5v3m7-18v3m0 5v10"/><circle cx="5" cy="10.5" r="2.4"/><circle cx="12" cy="15.5" r="2.4"/><circle cx="19" cy="8.5" r="2.4"/></svg></button><button id="light" aria-label="Switch to moonlight"></button><button id="sound" aria-label="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
 <button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3"/></svg></button>
 <button hidden id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path style="stroke-width:4" d="M8 6V18M16 6V18"/></svg></button>
 </header>
 <main>
-<div id="title"><h1>Drift <em>Bay</em></h1><p id="tag">Dodge. Jump. Chase the tide.</p></div>
-<div id="modes"><button id="quiet" aria-pressed="true">Quiet Cove</button><button id="rush" aria-pressed="false">Bay Rush</button><button id="relax" aria-pressed="false">Free sail</button></div>
-<div id="record">Three lanes   •   Endless run</div><button hidden id="ability">↓ Shield</button>
+<div id="title"><h1>Drift <em>Bay</em></h1><p id="record">Open water</p></div>
+<div id="modes"><button id="quiet" aria-pressed="true">Quiet Cove</button><button id="rush" aria-pressed="false">Bay Rush</button><button id="relax" aria-pressed="false">Free Sail</button></div>
+<footer id="brand"><svg viewBox="0 0 42 22" aria-hidden="true"><path d="M2 18 12 4l9 13 9-13 10 14M10 18l5-7m12 0 5 7M16 6l5-4 5 4"/></svg>Maara Studios</footer><button hidden id="ability">↓ Shield</button>
 <button id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></svg><span id="action">Start run</span></button>
 <div hidden id="route"><span></span><progress max="126" value="0"></progress></div><div id="tip" aria-live="polite"></div>
 </main>
@@ -123,8 +149,8 @@ function wash(y,h,...colors){
 }
 let seed=18;
 function rnd(){return (seed=seed*16807%2147483647)/2147483647}
-let night=true;
-try{night=localStorage.getItem('bay-light')!=='day'}catch{}
+let night=false;
+try{night=localStorage.getItem('bay-light')==='night'}catch{}
 function lightMode(){
  document.body.classList.toggle('night',night);
  $('#light').setAttribute('aria-label',night?'Switch to daylight':'Switch to moonlight');
@@ -134,7 +160,7 @@ lightMode();
 $('#light').onclick=()=>{night=!night;lightMode();try{localStorage.setItem('bay-light',night?'night':'day')}catch{}};
 function sky(){
  let sunset=playing&&stage===1;
- wash(0,horizon,...(night?['#05132e','#183473','#348498','#f0bfa3']:sunset?['#7358b1','#ff956f','#ffe8b9']:['#3ca5f0','#89dcff','#fff3c6']));
+ wash(0,horizon,...(night?['#05132e','#183473','#348498','#f0bfa3']:sunset?['#7358b1','#ff956f','#ffe8b9']:['#4982a8','#a2cfdf','#fff3c6']));
  seed=77;
  if(night){
   for(let i=0;i<140;i++){
@@ -221,7 +247,7 @@ function diamond(u,v,r){
  poly('#fffde1',u-r,v,u-r*.2,v-r*.2,u,v-r*1.6,u+r*.2,v-r*.2,u+r,v,u+r*.2,v+r*.2,u,v+r*1.6,u-r*.2,v+r*.2)
 }
 function water(){
- wash(horizon,H-horizon,...(night?['#4990a7','#21557a','#092c51','#041933']:playing&&stage===1?['#ffd7a3','#cc9bb0','#526fa1','#26486a']:['#acf6e9','#23c5c6','#078aaa','#024c70']));
+ wash(horizon,H-horizon,...(night?['#4990a7','#21557a','#092c51','#041933']:playing&&stage===1?['#ffd7a3','#cc9bb0','#526fa1','#26486a']:['#b1d7d6','#438e98','#175b74','#024c70']));
  seed=743;
  for(let i=0;i<92;i++){
   let t=rnd()**1.6,a=W*.825+(rnd()-.5)*W*(.10+.32*t),v=horizon+H*.46*t;
@@ -256,7 +282,7 @@ function water(){
 // sort the projected faces from far to near for the canvas painter.
 function boat(){
  const u=x*range, z=4, turn=helm;
- const yaw=playing?turn+.04*sin(clock):1.01+.21*sin(clock*.68);
+ const yaw=playing?turn+.04*sin(clock):1.04+.095*sin(clock*.38);
  const size=playing?min(.69,W/H*.93):min(.82,W/H*1.39);
  const phase=clock*1.63+distance*.94+x*.78;
  const motion=reduced?.28:1;
@@ -282,13 +308,6 @@ function boat(){
    }
   }
   ctx.restore()
- }
- if(!playing)for(let i=0;i<3;i++){
-  let t=(i/3+clock*.14)%1;
-  ctx.strokeStyle='rgba(227,255,253,'+(1-t)*.8+')';ctx.lineWidth=1.5+r*.01;
-  ctx.beginPath();
-  ctx.ellipse(a,b,r*(.75+t*.62),r*(.15+t*.13),0,0,PI*2);
-  ctx.stroke()
  }
  let faces=[];
  function local([l,h,d]){
@@ -316,8 +335,9 @@ function boat(){
  let edge=[[-.32,-.78],[.32,-.78],[.405,-.5],[.4,.38],[.29,.73],[0,1],[-.29,.73],[-.4,.38],[-.405,-.5]];
  let ring=(h,s)=>edge.map(([l,d])=>[l*s,h+max(0,d)*.09,d*s]);
  let navy=['#102e48','#1a405d','#174662','#205777','#306187','#113951','#102f48','#0f2d4a','#122e4a'];
- let red=['#ba382c','#da452f','#f95232','#ff7146','#ff8953','#d94227','#ca4126','#bb3526','#ba3427'];
- band(ring(-.025,.82),ring(.19,.99),red);
+ let red=['#872b24','#ac4030','#cc5239','#d86243','#dc7758','#b3422e','#9e3829','#943027','#852824'];
+ band(ring(-.075,.79),ring(.042,.878),navy);
+ band(ring(.042,.878),ring(.19,.99),red);
  band(ring(.19,.99),ring(.24,1),['#fff4cb']);
  band(ring(.24,1),ring(.32,1.02),navy);
  // Deck planks and gunwale caps
@@ -357,6 +377,28 @@ function boat(){
   ctx.restore()
  }
  faces.forEach(([,color,pts])=>poly(color,...pts));
+ // Stainless rails, side glazing and twin navigation lights.
+ const steel=['#788b90','#e5e7dc','#99aab0','#657783','#fffbec'];
+ for(let side of [-1,1]){
+  for(let d of [-.48,.08,.53]){
+   let l=side*(d>.4?.34:.38);
+   tube(l,.32+max(0,d)*.09,d,.009,.157,steel)
+  }
+  box(side*.38,.47,-.20,.016,.015,.58,steel);
+  let rail=[[.38,.08],[.34,.53],[.254,.74],[0,.92]];
+  for(let i=1;i<rail.length;i++){
+   let bar=(j,h)=>[rail[j][0]*side,h+.09*rail[j][1],rail[j][1]];
+   face('#e3ded1',[bar(i-1,.47),bar(i,.47),bar(i,.487),bar(i-1,.487)],-.012)
+  }
+  if(!night)for(let d of [-.33,.02]){
+   let windowPoint=(h,k)=>[side*.282,h,d+k];
+   face('#56859a',[windowPoint(.558,.032),windowPoint(.558,.101),windowPoint(.721,.236),windowPoint(.721,.167)],-.021)
+  }
+  tube(.30*side,.82,.3,.026,.035,[side>0?'#29ad8b':'#e35039'])
+ }
+ for(let i=-3;i<=3;i++)box(i*.077,.324,-.56,.006,.004,.36,['#976440']);
+ box(0,.515,-.368,.56,.022,.026,steel);
+ box(0,.719,-.368,.56,.021,.026,steel);
  // Life rings on the stern and visible side
  function ringFloat(l,d,side){
   for(let i=0;i<24;i++){
@@ -737,13 +779,11 @@ function mode(flag){
  $('#relax').setAttribute('aria-pressed',String(!flag));
  if(quiet){
   $('#action').textContent='Start drifting';
-  $('#tag').textContent='Follow the water at your own pace.';
-  $('#record').textContent='Open water   •   No score or time limit';
+  $('#record').textContent='Open water · No time limit';
   return
  }
  $('#action').textContent=flag?'Start run':'Set sail';
- $('#tag').textContent=flag?'Dodge. Jump. Chase the tide.':'Ride the waves. Chase the stars.';
- $('#record').textContent=flag?(record?'Best run   •   '+record+' pts   /   '+recordM+' m':'Three lanes   •   Endless run'):'Three channels   •   No lives to lose'
+ $('#record').textContent=flag?(record?'Best run   •   '+record+' pts   /   '+recordM+' m':'Three lanes · Three lives'):'Three channels · Collect stars'
 }
 $('#quiet').onclick=()=>mode('quiet');$('#rush').onclick=()=>mode(true);$('#relax').onclick=()=>mode(false);
 function resetRun(){
@@ -1068,6 +1108,7 @@ function renderer(g){
  uniform vec4 eye,view;
  uniform float pass;
  uniform float dusk;
+ uniform vec4 hull;
  uniform sampler2D lake;
  float hash(vec2 p){return fract(sin(dot(mod(p,200.),vec2(41.1,69.7)))*4375.54);}
  float noise(vec2 p){
@@ -1078,7 +1119,7 @@ function renderer(g){
    float season=mod(eye.w,126.);
    float amber=smoothstep(32.,49.,season)*(1.-smoothstep(74.,91.,season));
    float snow=smoothstep(76.,94.,season)*(1.-smoothstep(115.,126.,season));
-   vec3 mist=mix(vec3(.91,.94,.86),vec3(1.,.72,.48),amber);
+   vec3 mist=mix(vec3(.94,.91,.81),vec3(1.,.72,.48),amber);
    mist=mix(mist,vec3(.78,.89,.99),snow);
    mist=mix(mist,vec3(.18,.39,.58),dusk);
    if(pass!=0.){
@@ -1087,13 +1128,13 @@ function renderer(g){
     gl_FragColor=vec4(mix(color,mist,fog),1.);return;
    }
    float t=view.w;vec2 ray=(uv-vec2(0.,view.z))/view.xy;
-   float sun=length(ray-vec2(.29,.19));
-   vec3 sky=mix(mist,mix(vec3(.23,.64,.92),vec3(.57,.37,.74),amber),smoothstep(0.,.55,ray.y));
-   sky+=vec3(1.,.74,.35)*(.32*exp(-sun*7.)+.7*(1.-smoothstep(.048,.052,sun)));
+   float sunX=min(.32,.65/view.x);float sun=length(ray-vec2(sunX,.16));
+   vec3 sky=mix(mist,mix(vec3(.22,.53,.76),vec3(.57,.37,.74),amber),smoothstep(0.,.55,ray.y));
+   sky+=vec3(1.,.74,.35)*(.32*exp(-sun*7.)+.7*(1.-smoothstep(.029,.032,sun)));
    if(ray.y>=-.001){
-    vec2 p=ray*vec2(6.,15.)+vec2(t*.023,0.);
+    vec2 p=ray*vec2(7.,15.)+vec2(t*.023,0.);
     float c=noise(p)+.42*noise(p*2.6)+.15*noise(p*6.);
-    sky=mix(sky,vec3(1.,.97,.88),.65*smoothstep(.8,1.18,c));
+    sky=mix(sky,vec3(1.,.97,.88),.58*smoothstep(.69,1.25,c+.07*noise(p*13.)));
     if(dusk>.5){
      vec2 st=uv*vec2(view.y/view.x,1.);
      vec2 cell=st*82.;
@@ -1112,18 +1153,34 @@ function renderer(g){
    }
    float z=-eye.y/ray.y;
    vec2 p=vec2(ray.x*z+eye.x,z+eye.w);
-   vec2 q=p*vec2(1.15,5.);
-   float w=noise(q+vec2(t*.48,t*.75))+.53*noise(q*2.3-vec2(t*.39,t))+.23*noise(q*5.2+t);
-   float b=sin(q.y*1.4+w*5.+t*.4);
-   vec2 offset=vec2((w-.85)*.012,b*.009+(w-.85)*.076);
+   // Cross swells break the reflected coastline. Short ripples fade with distance.
+   vec2 q=p*vec2(1.6,6.8);
+   float swell=noise(q*.46+vec2(t*.27,t*.49));
+   float chop=noise(q*1.64+vec2(-t*.56,t*.94)+swell*2.);
+   float fine=(noise(q*4.7-t*1.21)-.5)*(1.-smoothstep(6.,24.,z));
+   vec2 slope=vec2(chop-.5+.46*fine,swell-.5+.58*(chop-.5)+.44*fine);
+   vec3 n=normalize(vec3(.23*slope.x,1.,.32*slope.y));
+   vec3 rd=normalize(vec3(ray,1.));
+   vec3 reflected=reflect(rd,n);
+   float edge=pow(1.-clamp(-dot(n,rd),0.,1.),4.);
+   vec2 offset=slope*vec2(.025,.085)*min(1.,10./z);
    vec4 reflection=texture2D(lake,clamp(.5+.5*uv+offset,0.,1.));
-   vec3 sea=mix(vec3(.014,.32,.44),vec3(.05,.79,.78),smoothstep(1.,12.,z+w*2.));
-   sea=mix(sea,vec3(.48,.32,.47),amber*.49);
-   sea+=vec3(.05,.13,.14)*(w-.7)+.032*b;
-   sea=mix(sea,sea*vec3(.48,.43,.66)+vec3(.015,.016,.06),dusk);
-   sea+=vec3(.62,.83,.91)*exp(-abs(uv.x-.63)*18.)*smoothstep(.91,1.46,w)*.65;
-   sea=mix(sea,reflection.rgb,reflection.a*(.52+.17*b));
-   sea+=vec3(1.,.94,.67)*smoothstep(1.34,1.56,w+.15*b)*(.29+exp(-abs(ray.x-.29)*12.));
+   vec3 deep=mix(vec3(.025,.225,.285),vec3(.07,.48,.50),smoothstep(1.,11.,z+2.*swell));
+   deep=mix(deep,vec3(.215,.26,.34),amber*.68);
+   deep=mix(deep,vec3(.02,.082,.16),dusk);
+   vec3 skyLight=mix(mist,vec3(.24,.53,.70),smoothstep(.02,.62,reflected.y));
+   skyLight=mix(skyLight,vec3(.09,.24,.38),dusk);
+   vec3 sea=mix(deep,skyLight,.09+.82*edge)+(.07*slope.y+.025*fine);
+   sea=mix(sea,reflection.rgb,reflection.a*(.48+.46*edge));
+   vec3 light=normalize(vec3(mix(sunX,.63/view.x,dusk),.16,1.));
+   float gleam=max(dot(reflected,light),0.);
+   sea+=mix(vec3(1.,.84,.57),vec3(.58,.8,1.),dusk)*(.24*pow(gleam,48.)+.84*pow(gleam,900.));
+   // Boat contact shadow and a thin moving meniscus, rotated with the keel.
+   vec2 v=(vec2(p.x-hull.x,z-6.))/hull.y;
+   v=mat2(cos(hull.z),sin(hull.z),-sin(hull.z),cos(hull.z))*v;
+   float radius=length(v*vec2(2.48,1.11));
+   sea*=1.-.52*(1.-smoothstep(.47,1.56,radius))*exp(-3.*hull.w);
+   sea+=vec3(.42,.56,.53)*(1.-smoothstep(.0,.105,abs(radius-1.03+.085*slope.x)))*smoothstep(.47,.87,chop)*exp(-8.*hull.w);
    gl_FragColor=vec4(mix(sea,mist,smoothstep(15.,66.,z)),1.);
  }`;
  let program=g.createProgram();
@@ -1135,7 +1192,7 @@ function renderer(g){
  g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));
  g.useProgram(program);g.enable(g.DEPTH_TEST);
  const uniform=n=>g.getUniformLocation(program,n),pass=uniform('pass'),eye=uniform('eye'),view=uniform('view');
- const dusk=uniform('dusk');
+ const dusk=uniform('dusk'),hull=uniform('hull');
  const quad=g.createBuffer(),land=g.createBuffer(),moving=g.createBuffer();
  function upload(buffer,arr){
   g.bindBuffer(g.ARRAY_BUFFER,buffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(arr),buffer===moving?g.DYNAMIC_DRAW:g.STATIC_DRAW);buffer.count=arr.length/6
@@ -1166,6 +1223,7 @@ function renderer(g){
   batch=[];objects();upload(moving,batch);
   const cam=playing?3.1:1.52;
   g.uniform1f(dusk,night?1:0);
+  g.uniform4f(hull,x*range,shipSize(),playing?helm+.04*sin(clock):1.04+.095*sin(clock*.38),altitude);
   g.uniform4f(eye,cameraX(),cam,distance,distance);
   g.uniform4f(view,2*F/W,2*F/H,1-2*horizon/H,clock);
   g.bindTexture(g.TEXTURE_2D,blank);
@@ -1253,21 +1311,21 @@ function landscape(block){
  let coast=max(3.25,range+1.55);
  for(let side of [-1,1]){
   for(let i=block-1;i<block+7;i++){
-   seed=53831+(i+3)*2819+side*739;
+   seed=53831+(i+3)*2819+side*739;rnd();rnd();
    let z=i*9+8,X=side*(coast+3.1+rnd()*1.7);
    let zone=playing?Math.floor(max(0,i*9)/42)%3:0;
-   round3(X,-.22,z,3.9,5.4,.62,.82,0xe1aa69,11);
-   round3(X,.38,z,3.3,4.6,.42,.87,zone===1?0xbb983f:0x76ae46,11);
+   round3(X,-.22,z,3.9,5.4,.62,.82,0xa4977b,11);
+   round3(X,.38,z,3.3,4.6,.42,.87,zone===1?0xbb983f:0x647c4a,11);
    for(let j=0;j<7;j++){
-    let r=.24+rnd()*.62;
-    round3(X-side*(3.1+rnd()*.94),-.1,z+rnd()*7-3.5,r,r*.79,r*1.09,.56,0x647884,6,j)
+    let r=.16+rnd()**2*.76;
+    round3(X-side*(3.1+rnd()*.94),-.1,z+rnd()*7-3.5,r,r*(.76+rnd()*.6),r*(.5+rnd()*.69),.15+rnd()*.55,j%2?0x586969:0x75807b,6,j)
    }
    let beacon=(side===1&&i%5===0)||(side===-1&&i%5===4);
    if(beacon)tower(X-side*1.64,z,.76);
    for(let j=0;j<8;j++){
     let a=rnd()*4-2,b=rnd()*6-3,s=.5+rnd()*.84,ang=rnd()*6;
     if(beacon&&a*side<.22)continue;
-    let palette=zone===1&&j%2?[0x613720,0x953a26,0xd95825,0xff9132,0xffcc52]:j%2?[0x5d392a,0x063e43,0x096356,0x128065,0x3eb375]:[0x593929,0x104b47,0x187757,0x4ca750,0x94cd4b];
+    let palette=zone===1&&j%2?[0x613720,0x953a26,0xd95825,0xff9132,0xffcc52]:j%2?[0x5d392a,0x063e43,0x096356,0x128065,0x568f68]:[0x593929,0x104b47,0x275d4a,0x477851,0x7f9b56];
     if(zone===2){palette[4]=0xf4fcff;palette[3]=0xb9d9e1}
     if(i-block<4)pine(X+a,.76,z+b,s,ang,palette);
     else round3(X+a,.76,z+b,s,s,s*4,0,palette[2],7)
@@ -1278,14 +1336,26 @@ function landscape(block){
   }
  }
  for(let j=-4;j<=4;j++){
-  let z=block*9+55+cos(j*7)*5,h=2+4*abs(sin(j*5+.8));
-  round3(j*10,0,z,13,9,h,.33,0x49768e,7,j);
-  round3(j*10,h,z,4.29,2.97,h*.44,0,0xfffcf1,7,j)
+  let z=block*9+55+cos(j*7)*5,h=2.8+4*abs(sin(j*5+.25));
+  // Offset ridges and a broken snow line on the far peaks.
+  let peak=[j*10+3*sin(j*7),h*1.45,z];
+  let foot=[],ridge=[];
+  for(let k=0;k<14;k++){
+   let a=k*PI/7+j,r=10+2*sin(17*k+j);
+   foot.push([j*10+r*cos(a),0,z+r*sin(a)]);
+   let t=.62+.24*sin(k*31.9+j*4);
+   ridge.push(foot[k].map((v,m)=>v+(peak[m]-v)*t))
+  }
+  for(let k=0;k<14;k++){
+   let l=(k+1)%14,b=.83+.22*cos(k*PI/7+j);
+   face3(0x41667c,[foot[k],foot[l],ridge[l],ridge[k]],b);
+   face3(h>5?0xfffcf1:0x50778b,[ridge[k],ridge[l],peak],b)
+  }
  }
 }
 function ship(){
  const u=x*range, z=distance+6, turn=helm;
- const yaw=playing?turn+.04*sin(clock):1.01+.21*sin(clock*.68);
+ const yaw=playing?turn+.04*sin(clock):1.04+.095*sin(clock*.38);
  const size=shipSize();
  const phase=clock*1.63+distance*.94+x*.78;
  const motion=reduced?.28:1;
@@ -1315,8 +1385,9 @@ function ship(){
  let edge=[[-.32,-.78],[.32,-.78],[.405,-.5],[.4,.38],[.29,.73],[0,1],[-.29,.73],[-.4,.38],[-.405,-.5]];
  let ring=(h,s)=>edge.map(([l,d])=>[l*s,h+max(0,d)*.09,d*s]);
  let navy=['#102e48','#1a405d','#174662','#205777','#306187','#113951','#102f48','#0f2d4a','#122e4a'];
- let red=['#ba382c','#da452f','#f95232','#ff7146','#ff8953','#d94227','#ca4126','#bb3526','#ba3427'];
- band(ring(-.025,.82),ring(.19,.99),red);
+ let red=['#872b24','#ac4030','#cc5239','#d86243','#dc7758','#b3422e','#9e3829','#943027','#852824'];
+ band(ring(-.075,.79),ring(.042,.878),navy);
+ band(ring(.042,.878),ring(.19,.99),red);
  band(ring(.19,.99),ring(.24,1),['#fff4cb']);
  band(ring(.24,1),ring(.32,1.02),navy);
  // Deck planks and gunwale caps
@@ -1345,6 +1416,28 @@ function ship(){
   tube(k*.27,.32,-.63,.044,.077,navy);
   tube(k*.27,.39,-.63,.06,.025,navy)
  }
+ // Stainless rails, side glazing and twin navigation lights.
+ const steel=['#788b90','#e5e7dc','#99aab0','#657783','#fffbec'];
+ for(let side of [-1,1]){
+  for(let d of [-.48,.08,.53]){
+   let l=side*(d>.4?.34:.38);
+   tube(l,.32+max(0,d)*.09,d,.009,.157,steel)
+  }
+  box(side*.38,.47,-.20,.016,.015,.58,steel);
+  let rail=[[.38,.08],[.34,.53],[.254,.74],[0,.92]];
+  for(let i=1;i<rail.length;i++){
+   let bar=(j,h)=>[rail[j][0]*side,h+.09*rail[j][1],rail[j][1]];
+   face('#e3ded1',[bar(i-1,.47),bar(i,.47),bar(i,.487),bar(i-1,.487)],-.012)
+  }
+  if(!night)for(let d of [-.33,.02]){
+   let windowPoint=(h,k)=>[side*.282,h,d+k];
+   face('#56859a',[windowPoint(.558,.032),windowPoint(.558,.101),windowPoint(.721,.236),windowPoint(.721,.167)],-.021)
+  }
+  tube(.30*side,.82,.3,.026,.035,[side>0?'#29ad8b':'#e35039'])
+ }
+ for(let i=-3;i<=3;i++)box(i*.077,.324,-.56,.006,.004,.36,['#976440']);
+ box(0,.515,-.368,.56,.022,.026,steel);
+ box(0,.719,-.368,.56,.021,.026,steel);
  // Life rings on the stern and visible side
  function ringFloat(l,d,side){
   for(let i=0;i<24;i++){
@@ -1352,7 +1445,7 @@ function ship(){
    face3(i%6<2?'#fffce7':'#ff592e',[pt(i,.115),pt(i+1,.115),pt(i+1,.066),pt(i,.066)].map(local))
   }
  }
- if(abs(yaw)<.83)ringFloat(0,-.82,false);
+ ringFloat(0,-.82,false);
  if(abs(yaw)>.25)ringFloat(Math.sign(yaw)*.43,-.12,true);
 }
 // Low-poly dolphin mesh authored in Higgsfield 3D Jutsu.
@@ -1427,7 +1520,7 @@ function objects(){
    }
   }
  }
- let path=playing?stars:[{p:-.91,z:4.2},{p:.94,z:5},{p:.73,z:9},{p:-.59,z:11}];
+ let path=playing?stars:[];
  for(let s of path){
   let a=s.p*range,d=z+s.z-4,h=.54+.06*sin(clock*2+s.p),t=clock*1.6+s.p;
   let edge=i=>{let r=i%2?.165:.32;return [a+r*sin(i*PI/5)*cos(t),h+r*cos(i*PI/5),d+r*sin(i*PI/5)*sin(t)]};
@@ -1443,16 +1536,9 @@ function objects(){
    face3(i%4?0x94eee7:0xffffff,[wp(p,0),wp(q,0),wp(q,.076),wp(p,.076)])
   }
  }
- if(!playing)for(let i=0;i<52;i++){
-  let t=(i/52+clock*.45)%1;
-  for(let side of [-1,1]){
-   let w=(playing?.42+t*1.23:1.2+t*.73)*shipSize(),l=playing?u+side*w:u+w*cos(t*PI*2),d=playing?z-.44-t*3.4:z+w*sin(t*PI*2);
-   let r=.014+.041*(1-t);
-   if(playing||side>0)round3(l+.04*sin(i*72),.01,d,r*1.45,r,.01,.9,0xbcffff,4)
-  }
- }
+
 }
-function shipSize(){return playing?min(1.02,W/H*1.45):min(1.28,W/H*2.05)}
+function shipSize(){return playing?min(1.02,W/H*1.45):min(1.35,W/H*2.32)}
 
 let stage=0,finished=false,best=0;
 try{best=Number(localStorage.getItem('drift-best'))||0}catch{}
@@ -1490,7 +1576,7 @@ function frame(now){
   sky();water();dolphins();
   if(playing&&rush)course();
   else if(playing)stars.sort((a,b)=>b.z-a.z).forEach((s,i)=>star(s.p,s.z,i));
-  else {star(-.83,5,0);star(.85,5.6,1);star(.52,8,2);star(-.81,10,3)}
+
   if(playing&&!rush&&!quiet&&(obstacle.z>=4||altitude>=.57))hazard();
   if(swell>=0)wave();
   boat();
