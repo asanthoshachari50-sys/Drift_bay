@@ -35,3 +35,9 @@ The HTML file includes all CSS, JavaScript and mesh data. WebGL renders the tug,
 Select the sun or moon on the title screen to change the lighting. The speaker toggles the local Web Audio mix. Sound starts when you play, and your browser remembers both settings. Try headphones to hear the direction of turns and close passes. Bay Rush awards 25 extra points for narrowly clearing a rock without contact.
 
 The Lantern Point lighthouse was built in Higgsfield 3D Jutsu. Its mesh is embedded alongside the existing fir and dolphin geometry, so the game has no runtime asset downloads.
+
+## Quiet Cove and sound mixer
+
+Quiet Cove starts a continuous, unscored cruise without obstacles. Drag sideways to steer and slide up or down to change speed. Release to ease back into a steady cruise. Bay Rush and Free sail remain on the home screen.
+
+Use the sliders icon before playing or choose Sound mixer while paused. Gentle blends waves, engine and game effects. Water only turns off the engine and game effects. Each level is saved locally. Use the speaker for quick mute.
