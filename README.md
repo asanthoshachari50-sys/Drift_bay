@@ -3,7 +3,7 @@ Game
 
 ## Drift Bay
 
-Steer a 3D tugboat through a mountain lake and collect stars. There is no timer or finish line.
+Steer a 3D tugboat through a mountain lake and collect stars. Cross Pine Inlet, Amber Sound and Summit Cove at your own pace. Your best completed voyage score is saved in this browser.
 
 Open index.html in a modern browser, online or offline. No dependencies, build step, accounts or API keys are required.
 
@@ -18,4 +18,4 @@ Serve index.html from any static web server. For GitHub Pages, choose Settings â
 
 ## Implementation
 
-The HTML file includes all CSS and JavaScript. A custom perspective projection draws the tugboat and moving scenery on Canvas 2D. Web Audio synthesizes the chimes.
+The HTML file includes all CSS, JavaScript and mesh data. WebGL renders the tug, mountain islands, lighthouses, gates, stars and a reflected water pass. The fir mesh was modeled in Higgsfield 3D Jutsu and embedded as vertices and faces. Devices without WebGL use a simplified Canvas 2D scene. Web Audio synthesizes the effects.
