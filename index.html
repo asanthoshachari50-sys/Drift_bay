@@ -50,12 +50,23 @@ h1 em{color:#ffda51}
 @media(max-width:360px){header{gap:4px}header button{min-width:40px;height:40px}#score,#life{padding:8px;font-size:14px}#title p{font-size:13px}}
 @media(max-height:610px) and (min-width:610px){#title{top:15%}#title p{padding:0}#ability{font-size:11px;padding:0 9px}#tip{font-size:12px}}
 @media(max-height:610px) and (max-width:609px){#route{margin-top:67px}#ability{bottom:14%;left:50%}}
+.night #brand,.night #tag{color:#fff;text-shadow:0 2px 6px #061b39}
+.night header button,.night header button:hover{background:#142e50bd;border-color:#b1e5ff70;color:white}
+.night h1{filter:drop-shadow(0 4px 12px #47e3ff69)}
+.night #modes{background:#091935dc}
+#light svg{width:21px}
+#sound[aria-label="Mute sound"]{background:#ffdc66;color:#12354d}
+dialog{max-height:90dvh;box-shadow:0 22px 80px #00182f66}
+.night dialog{background:#0c2541;color:white;border:1px solid #67c9ec55}
+dialog button{color:#103e58}
+@media(max-width:360px){#brand{font-size:16px;gap:4px}#brand svg{width:29px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
 <header>
 <b id="brand"><svg viewBox="0 0 36 36" stroke-width="4" style="stroke-width:4"><path d="M3 14Q14 15 18 5Q30 6 32 15M3 21Q13 25 21 17Q26 13 33 21M6 28Q13 32 21 26Q25 23 30 28"/></svg>Tideplay</b>
 <span hidden id="score"></span>
-<span hidden id="life"></span><span hidden id="speed"></span><button id="sound" aria-label="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
+<span hidden id="life"></span><span hidden id="speed"></span><button id="light" aria-label="Switch to moonlight"></button><button id="sound" aria-label="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
 <button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3"/></svg></button>
 <button hidden id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path style="stroke-width:4" d="M8 6V18M16 6V18"/></svg></button>
 </header>
@@ -90,43 +101,97 @@ function wash(y,h,...colors){
 }
 let seed=18;
 function rnd(){return (seed=seed*16807%2147483647)/2147483647}
+let night=true;
+try{night=localStorage.getItem('bay-light')!=='day'}catch{}
+function lightMode(){
+ document.body.classList.toggle('night',night);
+ $('#light').setAttribute('aria-label',night?'Switch to daylight':'Switch to moonlight');
+ $('#light').innerHTML=night?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>':'<svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></svg>';
+}
+lightMode();
+$('#light').onclick=()=>{night=!night;lightMode();try{localStorage.setItem('bay-light',night?'night':'day')}catch{}};
 function sky(){
- const sunset=playing&&stage===1;
- wash(0,horizon,...(sunset?['#936fc9','#ff9d7f','#ffed9a']:['#65bbfa','#afeaff','#fff8d7']));
- let sx=W*.81,sy=horizon*.65,R=min(W,H)*.064;
+ let sunset=playing&&stage===1;
+ wash(0,horizon,...(night?['#05132e','#183473','#348498','#f0bfa3']:sunset?['#7358b1','#ff956f','#ffe8b9']:['#3ca5f0','#89dcff','#fff3c6']));
+ seed=77;
+ if(night){
+  for(let i=0;i<140;i++){
+   let a=rnd()*W,b=rnd()*horizon*.83,r=.4+rnd();
+   ctx.globalAlpha=.66+.31*sin(clock+i);oval('#e0ffff',a,b,r,r)
+  }
+  ctx.globalAlpha=1;
+  for(let k=0;k<2;k++){
+   let grad=ctx.createLinearGradient(0,0,0,horizon*.8);
+   grad.addColorStop(0,'#3c81ff00');grad.addColorStop(.62,k?'#977dff37':'#3bffe558');grad.addColorStop(1,'#54ffea00');
+   ctx.beginPath();
+   for(let i=0;i<=120;i++){
+    let a=i/120,b=.41+.115*sin(a*7+clock*.17+k)+.053*sin(a*16-clock*.25);
+    ctx.lineTo(W*a,horizon*(b+k*.14))
+   }
+   ctx.lineTo(W,0);ctx.lineTo(0,0);ctx.closePath();ctx.fillStyle=grad;ctx.fill()
+  }
+ }else{
+  for(let i=0;i<9;i++){
+   let a=((rnd()*1.5+clock*.004)%1.5-.25)*W,b=horizon*(.21+rnd()*.61),r=min(W,H)*(.024+rnd()*.033);
+   if(abs(a-W*.5)<W*.23)continue;
+   ctx.globalAlpha=.56;
+   for(let j=-4;j<=4;j++)oval('#fffdf0',a+j*r*.73,b-r*.23*rnd(),r*(1+rnd()),r*(1.17-abs(j)*.23));
+   ctx.globalAlpha=1
+  }
+ }
+ let sx=W*.825,sy=horizon*(playing?.57:.70),R=min(W,H)*.058;
  let glow=ctx.createRadialGradient(sx,sy,0,sx,sy,3.5*R);
- glow.addColorStop(0,'#fffac3');glow.addColorStop(1,'#ffea8b00');ctx.fillStyle=glow;ctx.fillRect(0,0,W,horizon);
- oval('#fff9cc',sx,sy,R,R);
- seed=12;
- for(let i=0;i<14;i++){
-  let u=((rnd()*1.4+clock*.002)%1.4-.2)*W,v=(.07+rnd()*.35)*H,r=H*(.012+.026*rnd());
-  if(abs(u-W/2)<W*.23&&v<H*.37){for(let j=0;j<7;j++)rnd();continue;}
-  for(let j=-3;j<=3;j++)oval('#fffdf2',u+j*r*.83,v,r*1.6,r*(2.1-abs(j)*.58));
+ glow.addColorStop(0,night?'#cffeffbb':'#fff5aa');glow.addColorStop(1,'#ffea8b00');
+ ctx.fillStyle=glow;ctx.fillRect(0,0,W,horizon);oval(night?'#eaffff':'#fffbe2',sx,sy,R,R);
+ seed=67;
+ for(let k=0;k<3;k++)for(let i=-1;i<12;i++){
+  let a=(i+.5*rnd())*W/10-x*H*.011*k;
+  let w=W*(.105+rnd()*.078),h=(.05+abs(a/W-.5)*.26)*H*(.52+rnd()*.62)*(1-.29*k),y=horizon-h;
+  const c=night?['#495a95','#264576','#122e56']:['#83aacc','#528db3','#246785'];
+  poly(c[k],a-w,horizon,a-w*.42,y+h*.38,a,y,a+w*.51,y+h*.61,a+w,horizon);
+  poly(night?'#90b8ff32':'#bdf4ff6e',a,y,a+w*.51,y+h*.61,a+w,horizon,a+w*.23,horizon,a+w*.32,y+h*.58);
+  if(k===0||stage===2)poly(night?'#a4cff9':'#edfaff',a-w*.33,y+h*.30,a,y,a+w*.28,y+h*.34,a+w*.06,y+h*.2,a-w*.06,y+h*.36,a-w*.09,y+h*.19)
  }
- for(let i=0;i<3;i++){
-  let u=W*(.68+.084*sin(clock*.27))+i*H*.04,v=H*(((W<H)?.15:.29)+sin(i*4+clock*.48)*.022),d=H*.013;
-  ctx.strokeStyle='#356882';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(u-d,v-d*.6*sin(clock*4+i));ctx.quadraticCurveTo(u,v-d*.25,u,v+d*.25);ctx.quadraticCurveTo(u,v-d*.25,u+d,v-d*.6*sin(clock*4+i));ctx.stroke()
- }
- for(let k=0;k<3;k++)for(let j=-1;j<16;j++){
-  let u=(j+rnd())*W/14,r=(abs(u/W-.5)*.24+.02)*H*(.6+rnd())*(1-k*.24),v=horizon-r,b=W*.14;
-  poly(['#accada','#75b6ce','#428fae'][k],u-b,horizon,u,v,u+b,horizon);
-  poly(['#c4dce2','#8fcad9','#5aa9ba'][k],u-b,horizon,u,v,u-b*.19,horizon);
+ if(!night)for(let i=0;i<4;i++){
+  let a=W*(.085+.045*sin(clock*.25))+i*W*.037,b=horizon*(.73+.05*sin(i*1.6+clock*.38)),w=min(W,H)*.014;
+  ctx.lineWidth=1.7;ctx.strokeStyle='#244f62';ctx.beginPath();
+  ctx.moveTo(a-w,b-w*.6*sin(clock*4+i));ctx.quadraticCurveTo(a,b-w*.3,a,b+w*.27);ctx.quadraticCurveTo(a,b-w*.3,a+w,b-w*.6*sin(clock*4+i));ctx.stroke()
  }
 }
 // Perspective camera looks down the positive z axis, one unit above the lake.
 function project(u,y,z){return [W*.5+(u-x*range*.14)*F/z,horizon+((playing?1.92:1)-y)*F/z]}
 function shore(side,z,i){
- let scale=F/z,edge=W*.5+side*scale*(range*1.55+1+sin(i)*.38-x*range*.14),v=horizon+scale*(playing?1.92:1);
- if((edge-W*.5)*side>W*.53)return;
+ let scale=F/z,edge=W*.5+side*scale*(range*1.49+.62+sin(i*16)*.43-side*x*range*.14),v=horizon+scale*(playing?1.92:1);
+ if((edge-W*.5)*side>W*.56)return;
  ctx.save();ctx.translate(edge,v);ctx.scale(side*scale,scale);
- oval('#11758555',2,.04,2.2,.21);oval('#cdfaf0',2,0,2.07,.09);
- poly('#a38d80',0,0,.48,-.39,2,-.64,6,0);poly('#ffd692',0,0,.47,-.39,.77,0);
- poly('#8bc962',.09,-.1,.8,-.58,3,-.85,6,-.06);
- seed=10000+i*3471+side*234;
- for(let n=0;n<10;n++){
-  let u=.53+n*.32,h=.5+rnd()*1.35;
-  ctx.drawImage(firSprite((n+i)%3),u-h*.34,-.24-h,h*.68,h);
-
+ let light=i%7===2;
+ seed=18071+i*5281+side*17;
+ ctx.globalAlpha=clamp(.48,1.4-z/28,1);
+ oval(night?'#031432aa':'#09577969',2,.065,2.2,.19);
+ oval('#d2ffff',2,0,2.07,.055);
+ poly(night?'#20354b':'#ce9961',0,0,.53,-.37,1.67,-.69,5,-.34,6,0);
+ poly(night?'#125055':'#88be4d',.04,-.055,.63,-.44,1.61,-.7,4,-.4,5,-.13);
+ for(let n=0;n<8;n++){
+  let u=.4+n*.39,h=.56+rnd()*1.7;
+  if(light&&u<1.61)continue;
+  ctx.drawImage(firSprite((n+i)%3),u-h*.34,-.22-h,h*.68,h);
+ }
+ for(let n=0;n<11;n++){
+  let a=n*.27,b=.08+rnd()*.17;
+  poly(night?'#183151':'#506679',a-b,.018,a-b*.65,-b*.78,a,-b,a+b*.74,-b*.63,a+b,.01);
+  poly(night?'#386082':'#97afaa',a-b*.65,-b*.78,a,-b,a+b*.74,-b*.63,a+b*.17,-b*.42)
+ }
+ if(light){
+  ctx.drawImage(beaconSprite(),.16,-3.13,1.07,2.92);
+  let power=(1+sin(clock*1.35+i))/2;
+  if(night){
+   let beam=ctx.createLinearGradient(.66,0,-2.9,0);
+   beam.addColorStop(0,'#ffec9980');beam.addColorStop(1,'#ffedac00');
+   poly(beam,.68,-2.47,-3,-2.37+power,-3,-3.18+power)
+  }
+  let glow=ctx.createRadialGradient(.67,-2.46,0,.67,-2.46,.8);
+  glow.addColorStop(0,'#ffffc7');glow.addColorStop(.22,'#ffde5c88');glow.addColorStop(1,'#ffaa0000');
+  oval(glow,.67,-2.46,.8,.8)
  }
  ctx.restore()
 }
@@ -134,22 +199,29 @@ function diamond(u,v,r){
  poly('#fffde1',u-r,v,u-r*.2,v-r*.2,u,v-r*1.6,u+r*.2,v-r*.2,u+r,v,u+r*.2,v+r*.2,u,v+r*1.6,u-r*.2,v+r*.2)
 }
 function water(){
- wash(horizon,H-horizon,...(playing&&stage===1?['#ffd7a3','#cc9bb0','#526fa1','#26486a']:['#acf6e9','#23c5c6','#078aaa','#024c70']));
- for(let j=0;j<58;j++){
+ wash(horizon,H-horizon,...(night?['#4990a7','#21557a','#092c51','#041933']:playing&&stage===1?['#ffd7a3','#cc9bb0','#526fa1','#26486a']:['#acf6e9','#23c5c6','#078aaa','#024c70']));
+ seed=743;
+ for(let i=0;i<92;i++){
+  let t=rnd()**1.6,a=W*.825+(rnd()-.5)*W*(.10+.32*t),v=horizon+H*.46*t;
+  ctx.globalAlpha=.08+.35*(.5+.5*sin(i*3+clock*2.4));
+  oval(night?'#97fff2':'#fffbca',a,v,3+t*W*.038,.68+t*1.1)
+ }
+ ctx.globalAlpha=1;
+ for(let j=0;j<39;j++){
   let v=(j/58)**1.65, y=horizon+v*(H-horizon);
   ctx.beginPath();
   for(let i=0;i<=48;i++){
    let u=W*i/48,t=clock*(1+v)+j*18;
    ctx.lineTo(u,y+(1+v*7)*(sin(i*.48+t)+.45*cos(i*1.3-t)))
   }
-  ctx.strokeStyle=j%2?'#87ffff36':'#0046851c';ctx.lineWidth=1+v*6;ctx.stroke()
+  ctx.strokeStyle=j%2?'#87ffff20':'#00468515';ctx.lineWidth=1+v*6;ctx.stroke()
  }
  seed=48;
- for(let i=0;i<420;i++){
+ for(let i=0;i<225;i++){
   let z=1.4+22*rnd(),s=F/z,u=((rnd()*W+sin(clock+i)*s*.06)%W+W)%W,v=horizon+F*(playing?1.92:1)/(1.4+(z-1.4+22-distance%22)%22),r=(v-horizon)*(.05+rnd()*.36);
   poly(i%2?'#c6ffff40':'#00799222',u-r,v,u,v-r*.09,u+r,v,u+r*.24,v+r*.06)
  }
- for(let i=0;i<54;i++){
+ for(let i=0;i<38;i++){
   let u=rnd()*W,v=horizon+rnd()*H*.55;
   diamond(u,v,H*.006*max(0,sin(clock*1.8+i*57)))
  }
@@ -230,7 +302,7 @@ function boat(){
   face('#ffd897',[ring(.32,1.03)[i],ring(.32,1.03)[j],ring(.32,.91)[j],ring(.32,.91)[i]],-.04)
  }
  const cream=['#ffda93','#fff5d5','#fff9e6','#ffdb99','#fff2c7'];
- const glass=['#135170','#226e8b','#277d98','#174963','#408aa7'];
+ const glass=night?['#f2ab41','#ffe092','#ffc452','#ef9743','#fff0a5']:['#135170','#226e8b','#277d98','#174963','#408aa7'];
  box(0,.315,.02,.55,.22,.76,cream);
  box(0,.535,.02,.56,.205,.75,glass);
  for(let l of [-.28,.28])for(let d of [-.35,0,.39])box(l,.53,d,.039,.215,.042,cream);
@@ -304,11 +376,12 @@ function spray(burst){
  }
 }
 function surf(dt){
- const steerRate=(x-previousX)/dt;previousX=x;
+ const steerRate=(x-previousX)/max(.001,dt);previousX=x;
+ if(!rush&&abs(steerRate)>1.3&&clock-lastTurn>.55){lastTurn=clock;cue('turn',.65*Math.sign(steerRate))}
  helm+=(clamp(-.72,steerRate*.32,.72)-helm)*(1-Math.exp(-dt*9));
  swell-=dt*(speed*1.54+.62);landTime=max(0,landTime-dt);
  if(swell<=0&&flight<0&&swell>-.4){
-  launchSpeed=2.25+min(2,speed)*.83;flight=0;jumps++;
+  cue("jump");launchSpeed=2.25+min(2,speed)*.83;flight=0;jumps++;
   ringWon=abs(x-ringLane)<.29;
   if(ringWon){rings++;points+=3;score();note(7)}
   spray(false)
@@ -416,18 +489,53 @@ function motor(){
  motorGain.gain.value=washGain.gain.value=0;engine.start();
  let buffer=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),data=buffer.getChannelData(0);
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
- let noise=audio.createBufferSource(),filter=audio.createBiquadFilter();
+ let noise=audio.createBufferSource(),filter=audio.createBiquadFilter();windBuffer=buffer;seaFilter=filter;
  filter.frequency.value=900;noise.buffer=buffer;noise.loop=true;
  noise.connect(filter).connect(washGain).connect(audio.destination);noise.start()
 }
+// Cues share the same AudioContext so a single mute silences the entire mix.
+let lastMix=-1,seaFilter,windBuffer,lastTurn=-1;
+function cue(name,pan=0){
+ if(!enabled||!audio)return;
+ function tone(start,end,duration,volume,delay=0,type='sine'){
+  const t=audio.currentTime+delay,g=audio.createGain(),noise=type==='noise';
+  const src=noise?audio.createBufferSource():audio.createOscillator();
+  let pitch;
+  if(noise){
+   src.buffer=windBuffer;
+   let band=audio.createBiquadFilter();band.type='bandpass';band.Q.value=.74;
+   src.connect(band).connect(g);pitch=band.frequency
+  }else{src.type=type;src.connect(g);pitch=src.frequency}
+  pitch.setValueAtTime(start,t);pitch.exponentialRampToValueAtTime(end,t+duration);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.025);
+  g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  if(audio.createStereoPanner){
+   let stereo=audio.createStereoPanner();stereo.pan.value=pan;
+   g.connect(stereo).connect(audio.destination)
+  }else g.connect(audio.destination);
+  src.start(t);src.stop(t+duration+.02)
+ }
+ if(name==='turn')tone(2100,470,.31,.19,0,'noise');
+ if(name==='jump'){tone(390,3500,.49,.23,0,'noise');tone(235,790,.35,.044)}
+ if(name==='shield'){tone(180,820,.49,.086);tone(370,1130,.55,.05,.07)}
+ if(name==='near'){tone(3200,280,.38,.32,0,'noise');tone(880,1320,.28,.043,.04)}
+ if(name==='magnet')for(let i=0;i<4;i++)tone(310+i*116,392+i*132,.32,.056,i*.07);
+ if(name==='finish')[392,494,587,784].forEach((n,i)=>tone(n,n,.82,.064,i*.12));
+ if(name==='horn'){tone(196,196,.66,.058,0,'triangle');tone(293,293,.7,.045,.02,'triangle')}
+ if(name==='hit')tone(1050,100,.38,.4,0,'noise')
+}
 function ambience(){
  if(!enabled)return;
- let t=audio.currentTime,run=playing&&!modal.open;
- engine.frequency.setTargetAtTime(49+speed*35+sin(clock*14)*1.6,t,.06);
- motorGain.gain.setTargetAtTime(run?.025:.0001,t,.08);
- washGain.gain.setTargetAtTime(run?.065*speed:.0001,t,.08)
+ const t=audio.currentTime,run=playing&&!modal.open&&!document.hidden;
+ if(t-lastMix<.055)return;
+ lastMix=t;
+ engine.frequency.setTargetAtTime(44+speed*22+sin(clock*14)*1.5,t,.08);
+ seaFilter.frequency.setTargetAtTime(660+speed*175+abs(helm)*820,t,.14);
+ motorGain.gain.setTargetAtTime(run?(flight>=0?.009:.029):0,t,.07);
+ washGain.gain.setTargetAtTime(run?(flight>=0?.042:.093+speed*.026+.023*sin(clock*2)):0,t,.11)
 }
 function bump(){
+ cue('hit');
  if(!enabled)return;
  let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
  o.connect(g).connect(audio.destination);o.frequency.value=220;
@@ -442,7 +550,7 @@ function drive(dt){
  slow=max(0,slow-dt);
  let boost=keys.arrowup||keys.w?1:keys.arrowdown||keys.s?-.68:throttle;
  speed+=((slow>0?.13:1+boost)-speed)*(1-Math.exp(-dt*(slow?11:3)));
- $('#speed').textContent=Math.round(speed*12)+' kn';
+ label('#speed',Math.round(speed*12)+' kn');
  let o=obstacle;o.z-=dt*1.54*speed;
  if(!o.rock)o.p=o.base+.17*sin(distance*.55);
  if(altitude<.57&&!o.hit&&abs(o.z-4)<.68&&abs(o.p-x)<clamp(.13,(o.rock?.20:.16)*H/W,.36)){
@@ -465,19 +573,31 @@ function note(n){
  if(!enabled)return;
  let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
  o.frequency.value=261.63*2**([0,2,4,7,9,12,14,16][n%8]/12);
- g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.09,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+1.8);
- o.connect(g).connect(audio.destination);o.start();o.stop(t+2)
+ g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.064,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+.72);
+ o.connect(g).connect(audio.destination);o.start();o.stop(t+.8)
+}
+let soundChoice='on';
+try{soundChoice=localStorage.getItem('bay-audio')||'on'}catch{}
+function soundIcon(){
+ const on=soundChoice==='on';
+ $('#waves').setAttribute('d',on?'M16 9Q19 12 16 15M19 5Q26 12 19 19':'M17 10l5 5m0-5-5 5');
+ $('#sound').setAttribute('aria-label',on?'Mute sound':'Enable sound')
+}
+soundIcon();
+function enableAudio(){
+ try{
+  if(!audio){audio=new AudioContext();motor()}
+  enabled=true;audio.resume();cue('horn')
+ }catch{enabled=false;soundChoice='off';soundIcon();$('#sound').setAttribute('aria-label','Audio unavailable');$('#sound').disabled=true}
 }
 $('#sound').onclick=()=>{
- try{
- if(!audio){audio=new AudioContext();motor()}enabled=!enabled;
- if(enabled){audio.resume();note(2)}else audio.suspend();
- $('#waves').setAttribute('d',enabled?'M16 9Q19 12 16 15M19 5Q26 12 19 19':'M17 10l5 5m0-5-5 5');
- $('#sound').ariaLabel=enabled?'Mute sound':'Enable sound'
- }catch{$('#sound').ariaLabel='Audio unavailable';$('#sound').disabled=true}
+ if(soundChoice==='on'){soundChoice='off';enabled=false;if(audio)audio.suspend()}
+ else{soundChoice='on';enableAudio()}
+ soundIcon();
+ try{localStorage.setItem('bay-audio',soundChoice)}catch{}
 }
 function score(){
- $('#score').textContent='⭐ '+points;
+ label('#score','⭐ '+points);
 }
 // Bay Rush uses distance-based rows. Every rock pattern has an open lane.
 // The rest of the game shares the hull, animation, audio and renderers.
@@ -495,6 +615,7 @@ function mode(flag){
 }
 $('#rush').onclick=()=>mode(true);$('#relax').onclick=()=>mode(false);
 function resetRun(){
+ $("#light").hidden=playing;
  lane=0;rows=[];tokens=[];lives=3;guard=cooldown=invuln=streak=magnet=runScore=0;
  multiplier=1;nextRow=11;rowIndex=0;safeLane=0;feedback='';feedbackUntil=0;swipe=null;
  if(playing&&rush){
@@ -506,8 +627,8 @@ function resetRun(){
  $('#life').hidden=$('#ability').hidden=!(playing&&rush);
  $('#speed').hidden=!playing||rush;
  $('#route progress').hidden=rush;
- $('#route span').textContent='';
- $('#score').textContent=rush?'★ 0':'⭐ 0';
+ label('#route span','');
+ label('#score',rush?'★ 0':'⭐ 0');
  if(!playing)mode(rush);else if(rush)$('#tip').textContent='Follow the stars'
 }
 function addRow(){
@@ -531,13 +652,16 @@ function moveRun(action){
  if(!playing||!rush||finished||modal.open)return;
  if(action==='up'){
   if(flight>=0)return;
-  launchSpeed=3.55;flight=0;jumps++;spray(false);note(2)
+  cue("jump");launchSpeed=3.55;flight=0;jumps++;spray(false);note(2)
  }else if(action==='down'){
   if(cooldown>0){flash('Shield ready in '+Math.ceil(cooldown)+'s',.7);return}
-  guard=2.4;cooldown=10;note(6);flash('Shield on',.72)
+  guard=2.4;cooldown=10;cue('shield');flash('Shield on',.72)
  }else{
-  lane=clamp(-1,lane+action,1);aim=lane*spacing
+  if(abs(lane+action)<=1)cue('turn',action*.72);lane=clamp(-1,lane+action,1);aim=lane*spacing
  }
+}
+function label(selector,value){
+ const el=$(selector);if(el.textContent!==value)el.textContent=value
 }
 function runStep(dt){
  age+=dt;slow=max(0,slow-dt);guard=max(0,guard-dt);cooldown=max(0,cooldown-dt);
@@ -554,7 +678,7 @@ function runStep(dt){
   if(magnet>0&&t.kind==='star'&&d<3)t.p+=(x-t.p)*(1-Math.exp(-dt*6));
   if(d<.38&&abs(t.p-x)<.36&&(!t.high||altitude>.35||magnet)){
    t.taken=true;
-   if(t.kind==='magnet'){magnet=7;flash('Star magnet  ·  7s');note(7)}
+   if(t.kind==='magnet'){cue('magnet');magnet=7;flash('Star magnet  ·  7s');note(7)}
    else{
     points++;streak++;multiplier=min(5,1+Math.floor(streak/8));runScore+=10*multiplier;
     if(streak%8===0&&streak<=32)flash('Star streak  ×'+multiplier,.74);
@@ -571,6 +695,8 @@ function runStep(dt){
   if(hit&&!guard&&!invuln){
    lives--;invuln=1.32;slow=.53;streak=0;multiplier=1;bump();spray(true);
    flash(r.jump?'Jump over the barrier!':'Dodge the rocks!',.95)
+  }else if(!hit&&!r.jump&&r.blocked.some(k=>abs(x-k*spacing)<.66)){
+   cue('near',Math.sign(r.blocked[0]*spacing-x)*.68);runScore+=25;flash('Close pass  +25',.68)
   }else if(hit&&guard){flash('Shield save!',.63);note(3)}
   else if(!hit&&r.jump){runScore+=50;flash('Clean jump  +50',.72);note(6)}
  }
@@ -584,14 +710,14 @@ function runStep(dt){
   let open=[-1,0,1].filter(i=>!front.blocked.includes(i)).sort((a,b)=>abs(a-lane)-abs(b-lane))[0];
   hint=open<lane?'←  Move left':'Move right  →'
  }
- $('#tip').textContent=feedbackUntil>age&&left>2.5?feedback:hint;
+ label('#tip',feedbackUntil>age&&left>2.5?feedback:hint);
  let meters=Math.floor(distance*5),total=runScore+meters;
- $('#score').textContent='★ '+total+'  ×'+multiplier;
- $('#life').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);
- $('#route span').textContent=places[stage]+'  ·  '+meters+' m';
- $('#ability').textContent=(magnet?'Magnet '+Math.ceil(magnet)+'s  ·  ':'')+(guard?'Protected '+Math.ceil(guard)+'s':cooldown?'Shield '+Math.ceil(cooldown)+'s':'↓ Shield');
+ label('#score','★ '+total+'  ×'+multiplier);
+ label('#life','♥'.repeat(lives)+'♡'.repeat(3-lives));
+ label('#route span',places[stage]+'  ·  '+meters+' m');
+ label('#ability',(magnet?'Magnet '+Math.ceil(magnet)+'s  ·  ':'')+(guard?'Protected '+Math.ceil(guard)+'s':cooldown?'Shield '+Math.ceil(cooldown)+'s':'↓ Shield'));
  if(!lives){
-  finished=true;keys={};swipe=null;
+  finished=true;cue("finish");keys={};swipe=null;
   const high=total>record;record=max(record,total);recordM=max(recordM,meters);
   try{localStorage.setItem('bay-rush-record',record);localStorage.setItem('bay-rush-distance',recordM)}catch{}
   $('h2').textContent=high?'New high score!':'Run complete';
@@ -675,6 +801,21 @@ function course(){
   }
  }
 }
+function glowLights(){
+ if(!night||!paint)return;
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ for(let [X,Z,s] of lights){
+  let d=Z-distance;
+  if(d<2||d>28)continue;
+  let a=W*.5+(X-cameraX())*F/d,b=horizon+((playing?3.1:1.52)-.67-s*5.25)*F/d;
+  let r=F*s/d*(.76+.36*sin(clock*2+Z));
+  if(a< -r||a>W+r)continue;
+  const glow=ctx.createRadialGradient(a,b,0,a,b,r);
+  glow.addColorStop(0,'#fff5aaca');glow.addColorStop(.35,'#ff9b254e');glow.addColorStop(1,'#ffc73500');
+  oval(glow,a,b,r,r)
+ }
+ ctx.restore()
+}
 function rushFX(){
  if(guard>0){
   let [a,b]=screenPoint(x*range,.53+altitude*.72,0),r=min(H*.143,W*.157);
@@ -691,8 +832,12 @@ function start(active){
  for(let id of ['score','speed','pause','route'])$('#'+id).hidden=!active;
  $('#tip').textContent=active?'Drag to steer · ← →':'';score();resetRun()
 }
-$('#play').onclick=()=>start(true);
+$('#play').onclick=()=>{
+ if(soundChoice==='on')enableAudio();
+ start(true)
+};
 function info(){
+ swipe=null;
  keys={};throttle=0;
  $('h2').textContent=playing?'Taking a breather':'How to play';
  $('dialog p').textContent=(playing?points+(points===1?' star collected. ':' stars collected. '):'')+'Drag left or right to steer. Slide up to accelerate or down to slow down. You can also use the arrow keys. Waves launch you automatically. Aim for the gold rings to earn three stars each. Dodge buoys and rocks through three channels. A bump slows you briefly.';
@@ -711,7 +856,10 @@ onkeydown=e=>{
  }else keys[e.key.toLowerCase()]=true
 };
 onkeyup=e=>keys[e.key.toLowerCase()]=false;
-document.onvisibilitychange=()=>{if(document.hidden&&playing&&!modal.open){info();ambience()}};
+document.onvisibilitychange=()=>{
+ if(document.hidden&&playing&&!modal.open)info();
+ if(enabled){if(document.hidden)audio.suspend();else audio.resume()}
+};
 let anchor;
 function steer(e){
  if(rush){
@@ -722,15 +870,16 @@ function steer(e){
   moveRun(abs(dx)>abs(dy)?Math.sign(dx):dy<0?'up':'down');return
  }
  throttle=clamp(-.68,(anchor-e.clientY)/(H*.24),1);if(playing)aim=clamp(-1,(e.clientX/W-.5)/.3354,1)}
-canvas.onpointerdown=e=>{swipe={u:e.clientX,v:e.clientY};anchor=e.clientY;canvas.setPointerCapture(e.pointerId);steer(e)};
+canvas.onpointerdown=e=>{if(!playing||modal.open||e.isPrimary===false)return;swipe={u:e.clientX,v:e.clientY};anchor=e.clientY;canvas.setPointerCapture(e.pointerId);steer(e)};
 canvas.onpointerup=e=>{
+ if(e.isPrimary===false)return;
  if(rush&&swipe&&!swipe.done){
   steer(e);
   if(!swipe.done)moveRun(e.clientX<W*.33?-1:e.clientX>W*.67?1:'up')
  }
  swipe=null
 };
-canvas.onlostpointercapture=()=>{throttle=0;swipe=null};
+canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(e.isPrimary!==false){throttle=0;swipe=null}};
 canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))steer(e)};
 function step(dt){
  age+=dt;drive(dt);distance+=dt*1.54*speed;
@@ -779,6 +928,7 @@ function renderer(g){
  varying float fog;
  uniform vec4 eye,view;
  uniform float pass;
+ uniform float dusk;
  uniform sampler2D lake;
  float hash(vec2 p){return fract(sin(dot(mod(p,200.),vec2(41.1,69.7)))*4375.54);}
  float noise(vec2 p){
@@ -786,11 +936,17 @@ function renderer(g){
    return mix(mix(hash(q),hash(q+vec2(1,0)),s.x),mix(hash(q+vec2(0,1)),hash(q+vec2(1,1)),s.x),s.y);
  }
  void main(){
-   float amber=smoothstep(32.,49.,eye.w)*(1.-smoothstep(74.,91.,eye.w));
-   float snow=smoothstep(76.,94.,eye.w);
+   float season=mod(eye.w,126.);
+   float amber=smoothstep(32.,49.,season)*(1.-smoothstep(74.,91.,season));
+   float snow=smoothstep(76.,94.,season)*(1.-smoothstep(115.,126.,season));
    vec3 mist=mix(vec3(.91,.94,.86),vec3(1.,.72,.48),amber);
    mist=mix(mist,vec3(.78,.89,.99),snow);
-   if(pass!=0.){gl_FragColor=vec4(mix(rgb,mist,fog),1.);return;}
+   mist=mix(mist,vec3(.18,.39,.58),dusk);
+   if(pass!=0.){
+    float lum=smoothstep(.75,1.,rgb.r)*smoothstep(.5,.9,rgb.g);
+    vec3 color=mix(rgb,rgb*vec3(.45,.60,.84),dusk*(1.-lum)*smoothstep(0.,.45,fog+.23));
+    gl_FragColor=vec4(mix(color,mist,fog),1.);return;
+   }
    float t=view.w;vec2 ray=(uv-vec2(0.,view.z))/view.xy;
    float sun=length(ray-vec2(.29,.19));
    vec3 sky=mix(mist,mix(vec3(.23,.64,.92),vec3(.57,.37,.74),amber),smoothstep(0.,.55,ray.y));
@@ -799,6 +955,20 @@ function renderer(g){
     vec2 p=ray*vec2(6.,15.)+vec2(t*.023,0.);
     float c=noise(p)+.42*noise(p*2.6)+.15*noise(p*6.);
     sky=mix(sky,vec3(1.,.97,.88),.65*smoothstep(.8,1.18,c));
+    if(dusk>.5){
+     vec2 st=uv*vec2(view.y/view.x,1.);
+     vec2 cell=st*82.;
+     float v=hash(floor(cell));
+     float star=step(.986,v)*(1.-smoothstep(.015,.175,length(fract(cell)-.5)));
+     float band=.25+.12*sin(st.x*4.+t*.13)+.04*sin(st.x*11.-t*.2);
+     float a=ray.y-band;
+     sky=mix(mist,vec3(.016,.042,.145),smoothstep(0.,.47,ray.y));
+     sky+=vec3(.02,.6,.39)*exp(-abs(a)*13.)*(.34+.5*noise(st*vec2(18.,2.)+t*.07));
+     sky+=star*(.69+.3*sin(v*500.+t));
+     float moon=length((uv-vec2(.63,view.z+.28))*vec2(view.y/view.x,1.));
+     float radius=min(.093,.104*view.y/view.x);
+     sky+=vec3(.59,.84,1.)*(.51*exp(-moon*7.)+1.-smoothstep(radius-.004,radius,moon));
+    }
     gl_FragColor=vec4(sky,1.);return;
    }
    float z=-eye.y/ray.y;
@@ -811,6 +981,8 @@ function renderer(g){
    vec3 sea=mix(vec3(.014,.32,.44),vec3(.05,.79,.78),smoothstep(1.,12.,z+w*2.));
    sea=mix(sea,vec3(.48,.32,.47),amber*.49);
    sea+=vec3(.05,.13,.14)*(w-.7)+.032*b;
+   sea=mix(sea,sea*vec3(.48,.43,.66)+vec3(.015,.016,.06),dusk);
+   sea+=vec3(.62,.83,.91)*exp(-abs(uv.x-.63)*18.)*smoothstep(.91,1.46,w)*.65;
    sea=mix(sea,reflection.rgb,reflection.a*(.52+.17*b));
    sea+=vec3(1.,.94,.67)*smoothstep(1.34,1.56,w+.15*b)*(.29+exp(-abs(ray.x-.29)*12.));
    gl_FragColor=vec4(mix(sea,mist,smoothstep(15.,66.,z)),1.);
@@ -824,6 +996,7 @@ function renderer(g){
  g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));
  g.useProgram(program);g.enable(g.DEPTH_TEST);
  const uniform=n=>g.getUniformLocation(program,n),pass=uniform('pass'),eye=uniform('eye'),view=uniform('view');
+ const dusk=uniform('dusk');
  const quad=g.createBuffer(),land=g.createBuffer(),moving=g.createBuffer();
  function upload(buffer,arr){
   g.bindBuffer(g.ARRAY_BUFFER,buffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(arr),buffer===moving?g.DYNAMIC_DRAW:g.STATIC_DRAW);buffer.count=arr.length/6
@@ -849,10 +1022,11 @@ function renderer(g){
  let last='';
  return function(){
   if(surface.width!==canvas.width||surface.height!==canvas.height){surface.width=canvas.width;surface.height=canvas.height}
-  const block=Math.floor(distance/9),id=[W,H,block,playing].join('/');
+  const block=Math.floor(distance/9),id=[W,H,block,playing,night].join('/');
   if(last!==id){batch=[];landscape(block);upload(land,batch);last=id}
   batch=[];objects();upload(moving,batch);
   const cam=playing?3.1:1.52;
+  g.uniform1f(dusk,night?1:0);
   g.uniform4f(eye,cameraX(),cam,distance,distance);
   g.uniform4f(view,2*F/W,2*F/H,1-2*horizon/H,clock);
   g.bindTexture(g.TEXTURE_2D,blank);
@@ -889,16 +1063,36 @@ function pine(X,Y,Z,s,ang,pal){
   face3(pal[m],f.slice(1).map(i=>v[i]),lit)
  }
 }
+const lighthouse={"v":[[1000,0,0],[866,500,0],[500,866,0],[0,1000,0],[-500,866,0],[-866,500,0],[-1000,0,0],[-866,-500,0],[-500,-866,0],[0,-1000,0],[500,-866,0],[866,-500,0],[930,0,430],[805,465,430],[465,805,430],[0,930,430],[-465,805,430],[-805,465,430],[-930,0,430],[-805,-465,430],[-465,-805,430],[0,-930,430],[465,-805,430],[805,-465,430],[860,0,430],[745,430,430],[430,745,430],[0,860,430],[-430,745,430],[-745,430,430],[-860,0,430],[-745,-430,430],[-430,-745,430],[0,-860,430],[430,-745,430],[745,-430,430],[750,0,1480],[650,375,1480],[375,650,1480],[0,750,1480],[-375,650,1480],[-650,375,1480],[-750,0,1480],[-650,-375,1480],[-375,-650,1480],[0,-750,1480],[375,-650,1480],[650,-375,1480],[750,0,1480],[650,375,1480],[375,650,1480],[0,750,1480],[-375,650,1480],[-650,375,1480],[-750,0,1480],[-650,-375,1480],[-375,-650,1480],[0,-750,1480],[375,-650,1480],[650,-375,1480],[660,0,2270],[572,330,2270],[330,572,2270],[0,660,2270],[-330,572,2270],[-572,330,2270],[-660,0,2270],[-572,-330,2270],[-330,-572,2270],[0,-660,2270],[330,-572,2270],[572,-330,2270],[660,0,2270],[572,330,2270],[330,572,2270],[0,660,2270],[-330,572,2270],[-572,330,2270],[-660,0,2270],[-572,-330,2270],[-330,-572,2270],[0,-660,2270],[330,-572,2270],[572,-330,2270],[570,0,3180],[494,285,3180],[285,494,3180],[0,570,3180],[-285,494,3180],[-494,285,3180],[-570,0,3180],[-494,-285,3180],[-285,-494,3180],[0,-570,3180],[285,-494,3180],[494,-285,3180],[570,0,3180],[494,285,3180],[285,494,3180],[0,570,3180],[-285,494,3180],[-494,285,3180],[-570,0,3180],[-494,-285,3180],[-285,-494,3180],[0,-570,3180],[285,-494,3180],[494,-285,3180],[510,0,3860],[442,255,3860],[255,442,3860],[0,510,3860],[-255,442,3860],[-442,255,3860],[-510,0,3860],[-442,-255,3860],[-255,-442,3860],[0,-510,3860],[255,-442,3860],[442,-255,3860],[510,0,3860],[442,255,3860],[255,442,3860],[0,510,3860],[-255,442,3860],[-442,255,3860],[-510,0,3860],[-442,-255,3860],[-255,-442,3860],[0,-510,3860],[255,-442,3860],[442,-255,3860],[450,0,4460],[390,225,4460],[225,390,4460],[0,450,4460],[-225,390,4460],[-390,225,4460],[-450,0,4460],[-390,-225,4460],[-225,-390,4460],[0,-450,4460],[225,-390,4460],[390,-225,4460],[500,0,4460],[433,250,4460],[250,433,4460],[0,500,4460],[-250,433,4460],[-433,250,4460],[-500,0,4460],[-433,-250,4460],[-250,-433,4460],[0,-500,4460],[250,-433,4460],[433,-250,4460],[830,0,4650],[719,415,4650],[415,719,4650],[0,830,4650],[-415,719,4650],[-719,415,4650],[-830,0,4650],[-719,-415,4650],[-415,-719,4650],[0,-830,4650],[415,-719,4650],[719,-415,4650],[840,0,4650],[727,420,4650],[420,727,4650],[0,840,4650],[-420,727,4650],[-727,420,4650],[-840,0,4650],[-727,-420,4650],[-420,-727,4650],[0,-840,4650],[420,-727,4650],[727,-420,4650],[840,0,4770],[727,420,4770],[420,727,4770],[0,840,4770],[-420,727,4770],[-727,420,4770],[-840,0,4770],[-727,-420,4770],[-420,-727,4770],[0,-840,4770],[420,-727,4770],[727,-420,4770],[440,0,4770],[381,220,4770],[220,381,4770],[0,440,4770],[-220,381,4770],[-381,220,4770],[-440,0,4770],[-381,-220,4770],[-220,-381,4770],[0,-440,4770],[220,-381,4770],[381,-220,4770],[440,0,4940],[381,220,4940],[220,381,4940],[0,440,4940],[-220,381,4940],[-381,220,4940],[-440,0,4940],[-381,-220,4940],[-220,-381,4940],[0,-440,4940],[220,-381,4940],[381,-220,4940],[405,0,4940],[351,202,4940],[203,351,4940],[0,405,4940],[-202,351,4940],[-351,203,4940],[-405,0,4940],[-351,-202,4940],[-203,-351,4940],[0,-405,4940],[202,-351,4940],[351,-203,4940],[405,0,5660],[351,202,5660],[203,351,5660],[0,405,5660],[-202,351,5660],[-351,203,5660],[-405,0,5660],[-351,-202,5660],[-203,-351,5660],[0,-405,5660],[202,-351,5660],[351,-203,5660],[620,0,5660],[537,310,5660],[310,537,5660],[0,620,5660],[-310,537,5660],[-537,310,5660],[-620,0,5660],[-537,-310,5660],[-310,-537,5660],[0,-620,5660],[310,-537,5660],[537,-310,5660],[620,0,5780],[537,310,5780],[310,537,5780],[0,620,5780],[-310,537,5780],[-537,310,5780],[-620,0,5780],[-537,-310,5780],[-310,-537,5780],[0,-620,5780],[310,-537,5780],[537,-310,5780],[620,0,5780],[537,310,5780],[310,537,5780],[0,620,5780],[-310,537,5780],[-537,310,5780],[-620,0,5780],[-537,-310,5780],[-310,-537,5780],[0,-620,5780],[310,-537,5780],[537,-310,5780],[100,0,6250],[87,50,6250],[50,87,6250],[0,100,6250],[-50,87,6250],[-87,50,6250],[-100,0,6250],[-87,-50,6250],[-50,-87,6250],[0,-100,6250],[50,-87,6250],[87,-50,6250],[46,0,6250],[23,40,6250],[-23,40,6250],[-46,0,6250],[-23,-40,6250],[23,-40,6250],[40,0,6630],[20,35,6630],[-20,35,6630],[-40,0,6630],[-20,-35,6630],[20,-35,6630],[84,0,6630],[42,73,6630],[-42,73,6630],[-84,0,6630],[-42,-73,6630],[42,-73,6630],[60,0,6720],[30,52,6720],[-30,52,6720],[-60,0,6720],[-30,-52,6720],[30,-52,6720],[456,0,4910],[438,25,4910],[409,15,4910],[409,-15,4910],[438,-25,4910],[456,0,5670],[438,25,5670],[409,15,5670],[409,-15,5670],[438,-25,5670],[806,0,4770],[788,25,4770],[759,15,4770],[759,-15,4770],[788,-25,4770],[806,0,5110],[788,25,5110],[759,15,5110],[759,-15,5110],[788,-25,5110],[330,304,4910],[312,329,4910],[283,319,4910],[283,289,4910],[312,279,4910],[330,304,5670],[312,329,5670],[283,319,5670],[283,289,5670],[312,279,5670],[578,552,4770],[560,576,4770],[531,567,4770],[531,536,4770],[560,527,4770],[578,552,5110],[560,576,5110],[531,567,5110],[531,536,5110],[560,527,5110],[26,430,4910],[8,455,4910],[-21,445,4910],[-21,415,4910],[8,405,4910],[26,430,5670],[8,455,5670],[-21,445,5670],[-21,415,5670],[8,405,5670],[26,780,4770],[8,805,4770],[-21,795,4770],[-21,765,4770],[8,755,4770],[26,780,5110],[8,805,5110],[-21,795,5110],[-21,765,5110],[8,755,5110],[-278,304,4910],[-296,329,4910],[-325,319,4910],[-325,289,4910],[-296,279,4910],[-278,304,5670],[-296,329,5670],[-325,319,5670],[-325,289,5670],[-296,279,5670],[-526,552,4770],[-544,576,4770],[-573,567,4770],[-573,536,4770],[-544,527,4770],[-526,552,5110],[-544,576,5110],[-573,567,5110],[-573,536,5110],[-544,527,5110],[-404,0,4910],[-422,25,4910],[-451,15,4910],[-451,-15,4910],[-422,-25,4910],[-404,0,5670],[-422,25,5670],[-451,15,5670],[-451,-15,5670],[-422,-25,5670],[-754,0,4770],[-772,25,4770],[-801,15,4770],[-801,-15,4770],[-772,-25,4770],[-754,0,5110],[-772,25,5110],[-801,15,5110],[-801,-15,5110],[-772,-25,5110],[-278,-304,4910],[-296,-279,4910],[-325,-289,4910],[-325,-319,4910],[-296,-329,4910],[-278,-304,5670],[-296,-279,5670],[-325,-289,5670],[-325,-319,5670],[-296,-329,5670],[-526,-552,4770],[-544,-527,4770],[-573,-536,4770],[-573,-567,4770],[-544,-576,4770],[-526,-552,5110],[-544,-527,5110],[-573,-536,5110],[-573,-567,5110],[-544,-576,5110],[26,-430,4910],[8,-405,4910],[-21,-415,4910],[-21,-445,4910],[8,-455,4910],[26,-430,5670],[8,-405,5670],[-21,-415,5670],[-21,-445,5670],[8,-455,5670],[26,-780,4770],[8,-755,4770],[-21,-765,4770],[-21,-795,4770],[8,-805,4770],[26,-780,5110],[8,-755,5110],[-21,-765,5110],[-21,-795,5110],[8,-805,5110],[330,-304,4910],[312,-279,4910],[283,-289,4910],[283,-319,4910],[312,-329,4910],[330,-304,5670],[312,-279,5670],[283,-289,5670],[283,-319,5670],[312,-329,5670],[578,-552,4770],[560,-527,4770],[531,-536,4770],[531,-567,4770],[560,-576,4770],[578,-552,5110],[560,-527,5110],[531,-536,5110],[531,-567,5110],[560,-576,5110],[800,0,5110],[739,306,5110],[566,566,5110],[306,739,5110],[0,800,5110],[-306,739,5110],[-566,566,5110],[-739,306,5110],[-800,0,5110],[-739,-306,5110],[-566,-566,5110],[-306,-739,5110],[0,-800,5110],[306,-739,5110],[566,-566,5110],[739,-306,5110],[800,0,5145],[739,306,5145],[566,566,5145],[306,739,5145],[0,800,5145],[-306,739,5145],[-566,566,5145],[-739,306,5145],[-800,0,5145],[-739,-306,5145],[-566,-566,5145],[-306,-739,5145],[0,-800,5145],[306,-739,5145],[566,-566,5145],[739,-306,5145],[133,-727,480],[41,-600,480],[-107,-648,480],[-107,-806,480],[41,-854,480],[119,-727,840],[37,-614,840],[-96,-657,840],[-96,-796,840],[37,-840,840],[104,-795,530],[32,-695,530],[-84,-733,530],[-84,-856,530],[32,-894,530],[89,-795,770],[28,-710,770],[-72,-743,770],[-72,-846,770],[28,-879,770],[860,0,480],[768,127,480],[619,79,480],[619,-79,480],[768,-127,480],[845,0,840],[764,113,840],[631,69,840],[631,-69,840],[764,-113,840],[898,0,530],[827,99,530],[710,61,530],[710,-61,530],[827,-99,530],[883,0,770],[822,84,770],[722,52,770],[722,-52,770],[822,-84,770],[-594,0,480],[-686,127,480],[-834,79,480],[-834,-79,480],[-686,-127,480],[-608,0,840],[-690,113,840],[-823,69,840],[-823,-69,840],[-690,-113,840],[-691,0,530],[-762,99,530],[-879,61,530],[-879,-61,530],[-762,-99,530],[-706,0,770],[-767,84,770],[-867,52,770],[-867,-52,770],[-767,-84,770],[133,-644,1770],[41,-518,1770],[-107,-566,1770],[-107,-723,1770],[41,-771,1770],[119,-644,2130],[37,-532,2130],[-96,-575,2130],[-96,-714,2130],[37,-757,2130],[104,-705,1820],[32,-606,1820],[-84,-644,1820],[-84,-766,1820],[32,-803,1820],[89,-705,2060],[28,-619,2060],[-72,-652,2060],[-72,-757,2060],[28,-789,2060],[778,0,1770],[685,127,1770],[537,79,1770],[537,-79,1770],[685,-127,1770],[763,0,2130],[682,113,2130],[548,69,2130],[548,-69,2130],[682,-113,2130],[808,0,1820],[736,99,1820],[620,61,1820],[620,-61,1820],[736,-99,1820],[794,0,2060],[732,84,2060],[632,52,2060],[632,-52,2060],[732,-84,2060],[-511,0,1770],[-604,127,1770],[-752,79,1770],[-752,-79,1770],[-604,-127,1770],[-526,0,2130],[-607,113,2130],[-741,69,2130],[-741,-69,2130],[-607,-113,2130],[-601,0,1820],[-672,99,1820],[-788,61,1820],[-788,-61,1820],[-672,-99,1820],[-616,0,2060],[-677,84,2060],[-776,52,2060],[-776,-52,2060],[-677,-84,2060],[133,-565,2610],[41,-438,2610],[-107,-486,2610],[-107,-644,2610],[41,-692,2610],[119,-565,2970],[37,-452,2970],[-96,-495,2970],[-96,-634,2970],[37,-678,2970],[104,-618,2660],[32,-519,2660],[-84,-557,2660],[-84,-679,2660],[32,-716,2660],[89,-618,2900],[28,-532,2900],[-72,-565,2900],[-72,-669,2900],[28,-702,2900],[698,0,2610],[606,127,2610],[457,79,2610],[457,-79,2610],[606,-127,2610],[683,0,2970],[602,113,2970],[469,69,2970],[469,-69,2970],[602,-113,2970],[721,0,2660],[649,99,2660],[533,61,2660],[533,-61,2660],[649,-99,2660],[707,0,2900],[644,84,2900],[545,52,2900],[545,-52,2900],[644,-84,2900],[-432,0,2610],[-524,127,2610],[-672,79,2610],[-672,-79,2610],[-524,-127,2610],[-446,0,2970],[-528,113,2970],[-661,69,2970],[-661,-69,2970],[-528,-113,2970],[-514,0,2660],[-585,99,2660],[-701,61,2660],[-701,-61,2660],[-585,-99,2660],[-529,0,2900],[-590,84,2900],[-689,52,2900],[-689,-52,2900],[-590,-84,2900],[133,-491,3410],[41,-364,3410],[-107,-412,3410],[-107,-569,3410],[41,-618,3410],[119,-491,3770],[37,-378,3770],[-96,-421,3770],[-96,-560,3770],[37,-604,3770],[104,-536,3460],[32,-438,3460],[-84,-475,3460],[-84,-597,3460],[32,-635,3460],[89,-536,3700],[28,-452,3700],[-72,-484,3700],[-72,-589,3700],[28,-621,3700],[624,0,3410],[532,127,3410],[383,79,3410],[383,-79,3410],[532,-127,3410],[609,0,3770],[528,113,3770],[394,69,3770],[394,-69,3770],[528,-113,3770],[640,0,3460],[569,99,3460],[453,61,3460],[453,-61,3460],[569,-99,3460],[625,0,3700],[564,84,3700],[465,52,3700],[465,-52,3700],[564,-84,3700],[-357,0,3410],[-450,127,3410],[-598,79,3410],[-598,-79,3410],[-450,-127,3410],[-372,0,3770],[-454,113,3770],[-587,69,3770],[-587,-69,3770],[-454,-113,3770],[-432,0,3460],[-505,99,3460],[-620,61,3460],[-620,-61,3460],[-505,-99,3460],[-447,0,3700],[-509,84,3700],[-608,52,3700],[-608,-52,3700],[-509,-84,3700],[133,-426,3990],[41,-299,3990],[-107,-347,3990],[-107,-505,3990],[41,-553,3990],[119,-426,4350],[37,-313,4350],[-96,-357,4350],[-96,-495,4350],[37,-539,4350],[104,-466,4040],[32,-367,4040],[-84,-405,4040],[-84,-527,4040],[32,-564,4040],[89,-466,4280],[28,-381,4280],[-72,-413,4280],[-72,-518,4280],[28,-550,4280],[559,0,3990],[467,127,3990],[319,79,3990],[319,-79,3990],[467,-127,3990],[544,0,4350],[463,113,4350],[330,69,4350],[330,-69,4350],[463,-113,4350],[569,0,4040],[497,99,4040],[382,61,4040],[382,-61,4040],[497,-99,4040],[555,0,4280],[493,84,4280],[394,52,4280],[394,-52,4280],[493,-84,4280],[-293,0,3990],[-385,127,3990],[-533,79,3990],[-533,-79,3990],[-385,-127,3990],[-307,0,4350],[-389,113,4350],[-522,69,4350],[-522,-69,4350],[-389,-113,4350],[-362,0,4040],[-433,99,4040],[-549,61,4040],[-549,-61,4040],[-433,-99,4040],[-377,0,4280],[-438,84,4280],[-537,52,4280],[-537,-52,4280],[-438,-84,4280]],"f":[[0,0,1,13,12],[0,1,2,14,13],[0,2,3,15,14],[0,3,4,16,15],[0,4,5,17,16],[0,5,6,18,17],[0,6,7,19,18],[0,7,8,20,19],[0,8,9,21,20],[0,9,10,22,21],[0,10,11,23,22],[0,11,0,12,23],[0,12,13,14,15,16,17,18,19,20,21,22,23],[1,24,25,37,36],[1,25,26,38,37],[1,26,27,39,38],[1,27,28,40,39],[1,28,29,41,40],[1,29,30,42,41],[1,30,31,43,42],[1,31,32,44,43],[1,32,33,45,44],[1,33,34,46,45],[1,34,35,47,46],[1,35,24,36,47],[1,36,37,38,39,40,41,42,43,44,45,46,47],[2,48,49,61,60],[2,49,50,62,61],[2,50,51,63,62],[2,51,52,64,63],[2,52,53,65,64],[2,53,54,66,65],[2,54,55,67,66],[2,55,56,68,67],[2,56,57,69,68],[2,57,58,70,69],[2,58,59,71,70],[2,59,48,60,71],[2,60,61,62,63,64,65,66,67,68,69,70,71],[1,72,73,85,84],[1,73,74,86,85],[1,74,75,87,86],[1,75,76,88,87],[1,76,77,89,88],[1,77,78,90,89],[1,78,79,91,90],[1,79,80,92,91],[1,80,81,93,92],[1,81,82,94,93],[1,82,83,95,94],[1,83,72,84,95],[1,84,85,86,87,88,89,90,91,92,93,94,95],[2,96,97,109,108],[2,97,98,110,109],[2,98,99,111,110],[2,99,100,112,111],[2,100,101,113,112],[2,101,102,114,113],[2,102,103,115,114],[2,103,104,116,115],[2,104,105,117,116],[2,105,106,118,117],[2,106,107,119,118],[2,107,96,108,119],[2,108,109,110,111,112,113,114,115,116,117,118,119],[1,120,121,133,132],[1,121,122,134,133],[1,122,123,135,134],[1,123,124,136,135],[1,124,125,137,136],[1,125,126,138,137],[1,126,127,139,138],[1,127,128,140,139],[1,128,129,141,140],[1,129,130,142,141],[1,130,131,143,142],[1,131,120,132,143],[1,132,133,134,135,136,137,138,139,140,141,142,143],[0,144,145,157,156],[0,145,146,158,157],[0,146,147,159,158],[0,147,148,160,159],[0,148,149,161,160],[0,149,150,162,161],[0,150,151,163,162],[0,151,152,164,163],[0,152,153,165,164],[0,153,154,166,165],[0,154,155,167,166],[0,155,144,156,167],[0,156,157,158,159,160,161,162,163,164,165,166,167],[0,168,169,181,180],[0,169,170,182,181],[0,170,171,183,182],[0,171,172,184,183],[0,172,173,185,184],[0,173,174,186,185],[0,174,175,187,186],[0,175,176,188,187],[0,176,177,189,188],[0,177,178,190,189],[0,178,179,191,190],[0,179,168,180,191],[0,180,181,182,183,184,185,186,187,188,189,190,191],[2,192,193,205,204],[2,193,194,206,205],[2,194,195,207,206],[2,195,196,208,207],[2,196,197,209,208],[2,197,198,210,209],[2,198,199,211,210],[2,199,200,212,211],[2,200,201,213,212],[2,201,202,214,213],[2,202,203,215,214],[2,203,192,204,215],[2,204,205,206,207,208,209,210,211,212,213,214,215],[3,216,217,229,228],[3,217,218,230,229],[3,218,219,231,230],[3,219,220,232,231],[3,220,221,233,232],[3,221,222,234,233],[3,222,223,235,234],[3,223,224,236,235],[3,224,225,237,236],[3,225,226,238,237],[3,226,227,239,238],[3,227,216,228,239],[3,228,229,230,231,232,233,234,235,236,237,238,239],[0,240,241,253,252],[0,241,242,254,253],[0,242,243,255,254],[0,243,244,256,255],[0,244,245,257,256],[0,245,246,258,257],[0,246,247,259,258],[0,247,248,260,259],[0,248,249,261,260],[0,249,250,262,261],[0,250,251,263,262],[0,251,240,252,263],[0,252,253,254,255,256,257,258,259,260,261,262,263],[2,264,265,277,276],[2,265,266,278,277],[2,266,267,279,278],[2,267,268,280,279],[2,268,269,281,280],[2,269,270,282,281],[2,270,271,283,282],[2,271,272,284,283],[2,272,273,285,284],[2,273,274,286,285],[2,274,275,287,286],[2,275,264,276,287],[2,276,277,278,279,280,281,282,283,284,285,286,287],[0,288,289,295,294],[0,289,290,296,295],[0,290,291,297,296],[0,291,292,298,297],[0,292,293,299,298],[0,293,288,294,299],[0,294,295,296,297,298,299],[3,300,301,307,306],[3,301,302,308,307],[3,302,303,309,308],[3,303,304,310,309],[3,304,305,311,310],[3,305,300,306,311],[3,306,307,308,309,310,311],[0,312,313,318,317],[0,313,314,319,318],[0,314,315,320,319],[0,315,316,321,320],[0,316,312,317,321],[0,317,318,319,320,321],[0,322,323,328,327],[0,323,324,329,328],[0,324,325,330,329],[0,325,326,331,330],[0,326,322,327,331],[0,327,328,329,330,331],[0,332,333,338,337],[0,333,334,339,338],[0,334,335,340,339],[0,335,336,341,340],[0,336,332,337,341],[0,337,338,339,340,341],[0,342,343,348,347],[0,343,344,349,348],[0,344,345,350,349],[0,345,346,351,350],[0,346,342,347,351],[0,347,348,349,350,351],[0,352,353,358,357],[0,353,354,359,358],[0,354,355,360,359],[0,355,356,361,360],[0,356,352,357,361],[0,357,358,359,360,361],[0,362,363,368,367],[0,363,364,369,368],[0,364,365,370,369],[0,365,366,371,370],[0,366,362,367,371],[0,367,368,369,370,371],[0,372,373,378,377],[0,373,374,379,378],[0,374,375,380,379],[0,375,376,381,380],[0,376,372,377,381],[0,377,378,379,380,381],[0,382,383,388,387],[0,383,384,389,388],[0,384,385,390,389],[0,385,386,391,390],[0,386,382,387,391],[0,387,388,389,390,391],[0,392,393,398,397],[0,393,394,399,398],[0,394,395,400,399],[0,395,396,401,400],[0,396,392,397,401],[0,397,398,399,400,401],[0,402,403,408,407],[0,403,404,409,408],[0,404,405,410,409],[0,405,406,411,410],[0,406,402,407,411],[0,407,408,409,410,411],[0,412,413,418,417],[0,413,414,419,418],[0,414,415,420,419],[0,415,416,421,420],[0,416,412,417,421],[0,417,418,419,420,421],[0,422,423,428,427],[0,423,424,429,428],[0,424,425,430,429],[0,425,426,431,430],[0,426,422,427,431],[0,427,428,429,430,431],[0,432,433,438,437],[0,433,434,439,438],[0,434,435,440,439],[0,435,436,441,440],[0,436,432,437,441],[0,437,438,439,440,441],[0,442,443,448,447],[0,443,444,449,448],[0,444,445,450,449],[0,445,446,451,450],[0,446,442,447,451],[0,447,448,449,450,451],[0,452,453,458,457],[0,453,454,459,458],[0,454,455,460,459],[0,455,456,461,460],[0,456,452,457,461],[0,457,458,459,460,461],[0,462,463,468,467],[0,463,464,469,468],[0,464,465,470,469],[0,465,466,471,470],[0,466,462,467,471],[0,467,468,469,470,471],[0,472,473,489,488],[0,473,474,490,489],[0,474,475,491,490],[0,475,476,492,491],[0,476,477,493,492],[0,477,478,494,493],[0,478,479,495,494],[0,479,480,496,495],[0,480,481,497,496],[0,481,482,498,497],[0,482,483,499,498],[0,483,484,500,499],[0,484,485,501,500],[0,485,486,502,501],[0,486,487,503,502],[0,487,472,488,503],[0,488,489,490,491,492,493,494,495,496,497,498,499,500,501,502,503],[0,504,505,510,509],[0,505,506,511,510],[0,506,507,512,511],[0,507,508,513,512],[0,508,504,509,513],[0,509,510,511,512,513],[3,514,515,520,519],[3,515,516,521,520],[3,516,517,522,521],[3,517,518,523,522],[3,518,514,519,523],[3,519,520,521,522,523],[0,524,525,530,529],[0,525,526,531,530],[0,526,527,532,531],[0,527,528,533,532],[0,528,524,529,533],[0,529,530,531,532,533],[3,534,535,540,539],[3,535,536,541,540],[3,536,537,542,541],[3,537,538,543,542],[3,538,534,539,543],[3,539,540,541,542,543],[0,544,545,550,549],[0,545,546,551,550],[0,546,547,552,551],[0,547,548,553,552],[0,548,544,549,553],[0,549,550,551,552,553],[3,554,555,560,559],[3,555,556,561,560],[3,556,557,562,561],[3,557,558,563,562],[3,558,554,559,563],[3,559,560,561,562,563],[0,564,565,570,569],[0,565,566,571,570],[0,566,567,572,571],[0,567,568,573,572],[0,568,564,569,573],[0,569,570,571,572,573],[3,574,575,580,579],[3,575,576,581,580],[3,576,577,582,581],[3,577,578,583,582],[3,578,574,579,583],[3,579,580,581,582,583],[0,584,585,590,589],[0,585,586,591,590],[0,586,587,592,591],[0,587,588,593,592],[0,588,584,589,593],[0,589,590,591,592,593],[3,594,595,600,599],[3,595,596,601,600],[3,596,597,602,601],[3,597,598,603,602],[3,598,594,599,603],[3,599,600,601,602,603],[0,604,605,610,609],[0,605,606,611,610],[0,606,607,612,611],[0,607,608,613,612],[0,608,604,609,613],[0,609,610,611,612,613],[3,614,615,620,619],[3,615,616,621,620],[3,616,617,622,621],[3,617,618,623,622],[3,618,614,619,623],[3,619,620,621,622,623],[0,624,625,630,629],[0,625,626,631,630],[0,626,627,632,631],[0,627,628,633,632],[0,628,624,629,633],[0,629,630,631,632,633],[3,634,635,640,639],[3,635,636,641,640],[3,636,637,642,641],[3,637,638,643,642],[3,638,634,639,643],[3,639,640,641,642,643],[0,644,645,650,649],[0,645,646,651,650],[0,646,647,652,651],[0,647,648,653,652],[0,648,644,649,653],[0,649,650,651,652,653],[3,654,655,660,659],[3,655,656,661,660],[3,656,657,662,661],[3,657,658,663,662],[3,658,654,659,663],[3,659,660,661,662,663],[0,664,665,670,669],[0,665,666,671,670],[0,666,667,672,671],[0,667,668,673,672],[0,668,664,669,673],[0,669,670,671,672,673],[3,674,675,680,679],[3,675,676,681,680],[3,676,677,682,681],[3,677,678,683,682],[3,678,674,679,683],[3,679,680,681,682,683],[0,684,685,690,689],[0,685,686,691,690],[0,686,687,692,691],[0,687,688,693,692],[0,688,684,689,693],[0,689,690,691,692,693],[3,694,695,700,699],[3,695,696,701,700],[3,696,697,702,701],[3,697,698,703,702],[3,698,694,699,703],[3,699,700,701,702,703],[0,704,705,710,709],[0,705,706,711,710],[0,706,707,712,711],[0,707,708,713,712],[0,708,704,709,713],[0,709,710,711,712,713],[3,714,715,720,719],[3,715,716,721,720],[3,716,717,722,721],[3,717,718,723,722],[3,718,714,719,723],[3,719,720,721,722,723],[0,724,725,730,729],[0,725,726,731,730],[0,726,727,732,731],[0,727,728,733,732],[0,728,724,729,733],[0,729,730,731,732,733],[3,734,735,740,739],[3,735,736,741,740],[3,736,737,742,741],[3,737,738,743,742],[3,738,734,739,743],[3,739,740,741,742,743],[0,744,745,750,749],[0,745,746,751,750],[0,746,747,752,751],[0,747,748,753,752],[0,748,744,749,753],[0,749,750,751,752,753],[3,754,755,760,759],[3,755,756,761,760],[3,756,757,762,761],[3,757,758,763,762],[3,758,754,759,763],[3,759,760,761,762,763],[0,764,765,770,769],[0,765,766,771,770],[0,766,767,772,771],[0,767,768,773,772],[0,768,764,769,773],[0,769,770,771,772,773],[3,774,775,780,779],[3,775,776,781,780],[3,776,777,782,781],[3,777,778,783,782],[3,778,774,779,783],[3,779,780,781,782,783],[0,784,785,790,789],[0,785,786,791,790],[0,786,787,792,791],[0,787,788,793,792],[0,788,784,789,793],[0,789,790,791,792,793],[3,794,795,800,799],[3,795,796,801,800],[3,796,797,802,801],[3,797,798,803,802],[3,798,794,799,803],[3,799,800,801,802,803]]};
+const lights=[];
+const enamel=[0x142e45,0xfff3d3,0xff4422,0xffdc54];
+function panels(draw){
+ let verts=lighthouse.v.map(([x,y,z])=>[(x*.94-y*.342)/1000,z/1000,(y*.94+x*.342)/1000]);
+ for(let f of lighthouse.f){
+  let pts=f.slice(1).map(i=>verts[i]),dx=pts[1][0]-pts[0][0],dz=pts[1][2]-pts[0][2];
+  draw(pts,f[0],f[0]===3?1:.84+.21*(dx+dz*.7)/(Math.hypot(dx,dz)||1))
+ }
+}
 function tower(X,Z,s){
- const part=(y,r,h,f,c)=>round3(X,y*s,Z,r*s,r*s,h*s,f,c,12);
- part(.32,.86,1.4,.83,0xfff2d6);part(1.72,.715,.94,.84,0xe04b32);
- part(2.66,.60,1.06,.78,0xfff5dd);part(3.72,.72,.16,1,0x193546);
- part(3.88,.43,.7,1,0xffdc72);part(4.58,.72,.5,0,0xd83c27);
- for(let i=0;i<6;i++)round3(X+.45*s*cos(i*PI/3),3.85*s,Z+.45*s*sin(i*PI/3),.038*s,.038*s,.78*s,1,0x193546,5)
+ lights.push([X,Z,s]);
+ panels((p,c,l)=>face3(enamel[c],p.map(([u,v,d])=>[X+s*u,.67+s*v,Z+s*d]),l))
+}
+const beacons=[];
+function beaconSprite(){
+ if(beacons[+night])return beacons[+night];
+ let el=document.createElement('canvas');el.width=192;el.height=520;
+ let pen=el.getContext('2d'),faces=[];
+ panels((p,c,l)=>faces.push([p.reduce((a,v)=>a+v[2],0)/p.length,p,c,l]));
+ for(let [,pts,c,l] of faces.sort((a,b)=>b[0]-a[0])){
+  pen.fillStyle=pen.strokeStyle='rgb('+[16,8,0].map(k=>Math.round(((enamel[c]>>k)&255)*l*((night&&c!==3)?.68:1))).join(',')+')';
+  pen.beginPath();for(let [u,v,d] of pts)pen.lineTo(96+u*73,511-v*73-d*8);
+  pen.closePath();pen.fill();pen.stroke()
+ }
+ beacons[+night]=el;return el
 }
 const treeCache=new Map();
 function firSprite(id){
- let zone=playing?stage:0,key=id+3*zone;
+ let zone=playing?stage%3:0,key=id+3*zone+10*Number(night);
  if(treeCache.has(key))return treeCache.get(key);
  const c=document.createElement('canvas');c.width=170;c.height=250;
  const pen=c.getContext('2d');
@@ -908,7 +1102,7 @@ function firSprite(id){
  for(let i=0;i<batch.length;i+=18)tris.push(batch.slice(i,i+18));
  tris.sort((a,b)=>b[2]+b[8]+b[14]-a[2]-a[8]-a[14]);
  for(let tri of tris){
-  pen.fillStyle=pen.strokeStyle='rgb('+tri.slice(3,6).map(n=>Math.round(n*255)).join(',')+')';
+  pen.fillStyle=pen.strokeStyle='rgb('+tri.slice(3,6).map(n=>Math.round(n*(night?145:255))).join(',')+')';
   pen.beginPath();
   for(let i=0;i<18;i+=6)pen.lineTo(85+tri[i]*60,246-60*tri[i+1]-tri[i+2]*9);
   pen.closePath();pen.fill();pen.stroke()
@@ -916,6 +1110,7 @@ function firSprite(id){
  treeCache.set(key,c);return c
 }
 function landscape(block){
+ lights.length=0;
  let coast=max(3.25,range+1.55);
  for(let side of [-1,1]){
   for(let i=block-1;i<block+7;i++){
@@ -929,7 +1124,7 @@ function landscape(block){
     round3(X-side*(3.1+rnd()*.94),-.1,z+rnd()*7-3.5,r,r*.79,r*1.09,.56,0x647884,6,j)
    }
    let beacon=(side===1&&i%5===0)||(side===-1&&i%5===4);
-   if(beacon)tower(X-side*1.46,z,1.06);
+   if(beacon)tower(X-side*1.64,z,.76);
    for(let j=0;j<8;j++){
     let a=rnd()*4-2,b=rnd()*6-3,s=.5+rnd()*.84,ang=rnd()*6;
     if(beacon&&a*side<.22)continue;
@@ -989,7 +1184,7 @@ function ship(){
   face('#ffd897',[ring(.32,1.03)[i],ring(.32,1.03)[j],ring(.32,.91)[j],ring(.32,.91)[i]],-.04)
  }
  const cream=['#ffda93','#fff5d5','#fff9e6','#ffdb99','#fff2c7'];
- const glass=['#135170','#226e8b','#277d98','#174963','#408aa7'];
+ const glass=night?['#f2ab41','#ffe092','#ffc452','#ef9743','#fff0a5']:['#135170','#226e8b','#277d98','#174963','#408aa7'];
  box(0,.315,.02,.55,.22,.76,cream);
  box(0,.535,.02,.56,.205,.75,glass);
  for(let l of [-.28,.28])for(let d of [-.35,0,.39])box(l,.53,d,.039,.215,.042,cream);
@@ -1121,9 +1316,9 @@ function voyage(){
  let next=min(3,Math.floor(distance/42));
  if(next>stage){stage=next;note(7)}
  $('#route progress').value=distance;
- $('#route span').textContent=(min(3,stage+1))+' / 3  ·  '+places[min(2,stage)];
+ label('#route span',(min(3,stage+1))+' / 3  ·  '+places[min(2,stage)]);
  if(stage===3&&!finished){
-  finished=true;best=max(best,points);
+  finished=true;cue("finish");best=max(best,points);
   try{localStorage.setItem('drift-best',best)}catch{}
   keys={};throttle=0;note(5);
   $('h2').textContent='Voyage complete!';
@@ -1134,12 +1329,12 @@ function voyage(){
 modal.oncancel=e=>{if(finished)e.preventDefault()};
 let prev=performance.now();
 function frame(now){
- let dt=min(.06,(now-prev)/1000);prev=now;
+ let dt=clamp(.001,(now-prev)/1000,.07);prev=now;
  if(!modal.open){
   if(!reduced||playing)clock+=dt;
   if(playing){if(rush)runStep(dt);else{step(dt);voyage()}}
   if(paint){
-   ctx.clearRect(0,0,W,H);paint();
+   ctx.clearRect(0,0,W,H);paint();glowLights();
   }else{
   sky();water();dolphins();
   if(playing&&rush)course();
