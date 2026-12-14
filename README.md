@@ -46,3 +46,9 @@ Use the sliders icon before playing or choose Sound mixer while paused. Gentle b
 The game remembers the last mode you started in localStorage under `bay-mode`. Pause and choose Restart to reset a run without going back to the home screen.
 
 `App` subscribes to display changes with `useSyncExternalStore`. The game loop publishes a snapshot when HUD values change. Steering, physics, audio synthesis and canvas rendering stay outside React. `Home` owns the Maara Studios credit and unmounts during gameplay. `PausePanel` and `Mixer` use portals into native dialogs and React.memo to skip unrelated score changes.
+
+## Slalom and steering
+
+Free Sail has nine optional green gates. Bay Rush gates mark open lanes. Cross three consecutive gates to earn a 2.4-second tailwind. The three bars under the route fill as you go. Missing a gate breaks the sequence without costing a life. Quiet Cove has no gates or boosts.
+
+Drag from anywhere on the water to steer in Free Sail and Quiet Cove. Slide up for throttle and release to cruise. In Bay Rush, swipe sideways to change lanes. The camera follows turns, and stereo wake, engine and wind react to steering and jumps. Reduced motion disables channel bending and camera follow.
