@@ -1,7 +1,4 @@
-# Drift_bay
-Game
-
-## Drift Bay
+# Drift Bay · Maara Studios
 
 ### Bay Rush
 
@@ -15,29 +12,37 @@ Choose Free sail on the title screen for the original voyage.
 
 Steer a 3D tugboat through a mountain lake and collect stars. Cross Pine Inlet, Amber Sound and Summit Cove at your own pace. Your best completed voyage score is saved in this browser.
 
-Open index.html in a modern browser, online or offline. No dependencies, build step, accounts or API keys are required.
+Keep `index.html` and `react-18.3.1.js` together and open `index.html` in a modern browser. No build step, accounts or API keys are required.
 
 - Select Set sail. Drag sideways to steer, up to accelerate and down to slow. Release to cruise. Keyboard controls use the arrow keys or WASD.
-- Ride approaching waves to jump automatically. Accelerate before the crest for extra height and steer into gold rings to earn three stars.\n- Dodge drifting red buoys and rocks. A bump slows the ship temporarily.
+- Ride approaching waves to jump automatically. Accelerate before the crest for extra height and steer into gold rings to earn three stars.
+- Dodge drifting red buoys and rocks. A bump slows the ship temporarily.
 - Enable the speaker to hear engine, wake, landing, collision and star sounds.
 - Press P or use the pause button to take a break. Returning to the bay resets the score.
 
 ## Hosting
 
-Serve index.html from any static web server. For GitHub Pages, choose Settings → Pages → Deploy from a branch → main → / (root) and save.
+Serve both files from any static web server. For GitHub Pages, choose Settings → Pages → Deploy from a branch → main → / (root) and save.
 
 ## Implementation
 
-The HTML file includes all CSS, JavaScript and mesh data. WebGL renders the tug, mountain islands, lighthouses, gates, stars and a reflected water pass. The dolphin and fir meshes were modeled in Higgsfield 3D Jutsu and embedded as vertices and faces. Devices without WebGL use a simplified Canvas 2D scene. Web Audio synthesizes the effects.
+React and React DOM 18.3.1 are bundled locally in `react-18.3.1.js` with their MIT license. `index.html` contains the components, styles, engine and mesh data. WebGL renders the tug, mountain islands, lighthouses, gates, stars and a reflected water pass. The dolphin and fir meshes were modeled in Higgsfield 3D Jutsu and embedded as vertices and faces. Devices without WebGL use a simplified Canvas 2D scene. Web Audio synthesizes the effects.
 
 ## Lighting and sound
 
 Select the sun or moon on the title screen to change the lighting. The speaker toggles the local Web Audio mix. Sound starts when you play, and your browser remembers both settings. Try headphones to hear the direction of turns and close passes. Bay Rush awards 25 extra points for narrowly clearing a rock without contact.
 
-The Lantern Point lighthouse was built in Higgsfield 3D Jutsu. Its mesh is embedded alongside the existing fir and dolphin geometry, so the game has no runtime asset downloads.
+The Lantern Point lighthouse was built in Higgsfield 3D Jutsu. Its mesh is embedded alongside the existing fir and dolphin geometry, so the game has no external mesh downloads.
 
 ## Quiet Cove and sound mixer
 
 Quiet Cove starts a continuous, unscored cruise without obstacles. Drag sideways to steer and slide up or down to change speed. Release to ease back into a steady cruise. Bay Rush and Free sail remain on the home screen.
 
 Use the sliders icon before playing or choose Sound mixer while paused. Gentle blends waves, engine and game effects. Water only turns off the engine and game effects. Each level is saved locally. Use the speaker for quick mute.
+
+
+## React interface
+
+The game remembers the last mode you started in localStorage under `bay-mode`. Pause and choose Restart to reset a run without going back to the home screen.
+
+`App` subscribes to display changes with `useSyncExternalStore`. The game loop publishes a snapshot when HUD values change. Steering, physics, audio synthesis and canvas rendering stay outside React. `Home` owns the Maara Studios credit and unmounts during gameplay. `PausePanel` and `Mixer` use portals into native dialogs and React.memo to skip unrelated score changes.
