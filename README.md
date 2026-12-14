@@ -6,21 +6,19 @@ Choose Start run for an endless three-lane course. Swipe left or right to change
 
 Follow the stars around rocks. Each eight stars without a hit raises the multiplier up to ×5. Magnets attract stars for seven seconds. Losing all three hearts ends the run. The browser stores your best distance and score locally.
 
-### Free sail
 
-Choose Free sail on the title screen for the original voyage.
+Later sections bring faster speeds, tighter spacing and less predictable barriers. Three consecutive green gates give a short tailwind.
 
-Steer a 3D tugboat through a mountain lake and collect stars. Cross Pine Inlet, Amber Sound and Summit Cove at your own pace. Your best completed voyage score is saved in this browser.
+### Race
 
-Keep `index.html` and `react-18.3.1.js` together and open `index.html` in a modern browser. No build step, accounts or API keys are required.
+Start fifth in a staggered field and beat four computer-controlled boats over 630 m. Drag sideways to steer and slide up and hold to accelerate. Use the arrow keys or WASD on desktop. Avoid red buoys and rocks. Waves launch the boat automatically. Each green gate gives a burst of speed, with a longer boost every third consecutive gate. Course direction and rival pace vary between runs.
 
-- Select Set sail. Drag sideways to steer, up to accelerate and down to slow. Release to cruise. Keyboard controls use the arrow keys or WASD.
-- Ride approaching waves to jump automatically. Accelerate before the crest for extra height and steer into gold rings to earn three stars.
-- Dodge drifting red buoys and rocks. A bump slows the ship temporarily.
-- Enable the speaker to hear engine, wake, landing, collision and star sounds.
-- Press P or use the pause button to take a break. Returning to the bay resets the score.
+The HUD shows your place, speed and remaining distance. Finish times are interpolated within the last simulation step. Your best race time is stored locally under `bay-sprint-best`. Tap Pause to restart or return to the bay.
+
+Keep `index.html` and `react-18.3.1.js` together and open the HTML file in a modern browser.
 
 ## Hosting
+
 
 Serve both files from any static web server. For GitHub Pages, choose Settings → Pages → Deploy from a branch → main → / (root) and save.
 
@@ -34,21 +32,15 @@ Select the sun or moon on the title screen to change the lighting. The speaker t
 
 The Lantern Point lighthouse was built in Higgsfield 3D Jutsu. Its mesh is embedded alongside the existing fir and dolphin geometry, so the game has no external mesh downloads.
 
-## Quiet Cove and sound mixer
 
-Quiet Cove starts a continuous, unscored cruise without obstacles. Drag sideways to steer and slide up or down to change speed. Release to ease back into a steady cruise. Bay Rush and Free sail remain on the home screen.
+## Sound controls
 
-Use the sliders icon before playing or choose Sound mixer while paused. Gentle blends waves, engine and game effects. Water only turns off the engine and game effects. Each level is saved locally. Use the speaker for quick mute.
-
+Open the mixer from the home or pause screen to adjust water, engine and effects. Choose Gentle or Water only, or customize the three sliders.
 
 ## React interface
+
 
 The game remembers the last mode you started in localStorage under `bay-mode`. Pause and choose Restart to reset a run without going back to the home screen.
 
 `App` subscribes to display changes with `useSyncExternalStore`. The game loop publishes a snapshot when HUD values change. Steering, physics, audio synthesis and canvas rendering stay outside React. `Home` owns the Maara Studios credit and unmounts during gameplay. `PausePanel` and `Mixer` use portals into native dialogs and React.memo to skip unrelated score changes.
 
-## Slalom and steering
-
-Free Sail has nine optional green gates. Bay Rush gates mark open lanes. Cross three consecutive gates to earn a 2.4-second tailwind. The three bars under the route fill as you go. Missing a gate breaks the sequence without costing a life. Quiet Cove has no gates or boosts.
-
-Drag from anywhere on the water to steer in Free Sail and Quiet Cove. Slide up for throttle and release to cruise. In Bay Rush, swipe sideways to change lanes. The camera follows turns, and stereo wake, engine and wind react to steering and jumps. Reduced motion disables channel bending and camera follow.
