@@ -107,6 +107,13 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb54a;outline-offse
  dialog[open]{animation:rise .18s ease-out}
  #modes button{transition:background .18s,color .18s}
 }
+#route{width:max-content;max-width:92vw;min-width:168px}
+.chain{display:flex;justify-content:center;gap:5px;margin-top:5px}
+.chain i{background:#ffffff40;width:23px;height:4px;border-radius:4px;transform:skew(-25deg)}
+.chain i.lit{background:#52f7c4;box-shadow:0 0 6px #3ccfaa90}
+.chain:has(i:last-child.lit) i{background:#ffda76}
+@media(max-height:500px){#route{margin-top:6px;font-size:11px;padding:5px 9px}#route progress{display:none}}
+@media(max-width:550px) and (max-height:500px){#route{margin-top:55px}}
 </style>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
 <div id="ui"></div>
@@ -192,9 +199,9 @@ function sky(){
  }
 }
 // Perspective camera looks down the positive z axis, one unit above the lake.
-function project(u,y,z){return [W*.5+(u-x*range*.14)*F/z,horizon+((playing?1.92:1)-y)*F/z]}
+function project(u,y,z){return [W*.5+(u+bend(z-4)-x*range*.14-follow)*F/z,horizon+((playing?1.92:1)-y)*F/z]}
 function shore(side,z,i){
- let scale=F/z,edge=W*.5+side*scale*(range*1.49+.62+sin(i*16)*.43-side*x*range*.14),v=horizon+scale*(playing?1.92:1);
+ let scale=F/z,edge=W*.5+(bend(z-4)-follow)*scale+side*scale*(range*1.49+.62+sin(i*16)*.43-side*x*range*.14),v=horizon+scale*(playing?1.92:1);
  if((edge-W*.5)*side>W*.56)return;
  ctx.save();ctx.translate(edge,v);ctx.scale(side*scale,scale);
  let light=i%7===2;
@@ -284,7 +291,7 @@ function boat(){
     if(q.air||p.air||d>1.95)continue;
     function wakePoint(k){
      let delta=distance-k.d;
-     return project(k.p*range+side*(size*.29+delta*.31+.037*sin(k.t*17)),0,4-delta-.13)
+     return project(k.p*range+side*(size*.29+delta*(.31-side*k.turn*.14)+.037*sin(k.t*17)),0,4-delta-.13)
     }
     ctx.globalAlpha=.76*max(0,1-d/2);
     ctx.lineWidth=1.4+r*.06*(1-d/2);
@@ -419,12 +426,24 @@ let speed=1,throttle=0,slow=0,obstacle,quiet=false,lateral=0,bank=0;
 // approach, then a ballistic arc takes over until the hull touches down.
 let swell,flight,altitude,pitch,helm,landTime,launchSpeed,ringLane,ringWon,
     jumps,rings,trail,drops,previousX,cruise,foamClock;
+let arc=0,follow=0,gateCount=0,chain=0,gates=[],boostTime=0;
 function resetSurf(){
+ arc=follow=gateCount=chain=boostTime=0;gates=[];
  bank=lateral=0;swell=4.9;flight=-1;altitude=pitch=helm=landTime=launchSpeed=0;
  jumps=rings=ringLane=previousX=foamClock=0;ringWon=false;trail=[];drops=[];cruise=0
 }
 resetSurf();
+function gateSound(p,turbo){
+ if(!enabled||!audio)return;
+ lastBell=audio.currentTime+.12;
+ for(let [i,hz] of (turbo?[293.66,440,587.33]:[329.63,493.88]).entries())
+  bell(hz,p*.56,i*.115,.039);
+ voice('water',480,turbo?2180:1210,.65,.095,p*.55,0,.16,true)
+}
 function splashSound(){
+ const impact=clamp(.4,launchSpeed/3.7,1.3);
+ voice('water',240,78,.56,.052*impact,helm*.4,0,.032,true);
+ voice('water',3200,1150,.55,.057*impact,-helm,.12,.075,true);
  const v=.096+min(2,speed)*.029;
  voice('water',1520,315,.84,v,-.46,0,.058,true);
  voice('water',1230,410,.91,v*.78,.5,.055,.085,true)
@@ -436,9 +455,18 @@ function spray(burst){
  }
 }
 function surf(dt){
+ boostTime=max(0,boostTime-dt);
+ if(!quiet){
+  checkGates();
+  label('chain',boostTime?3:chain%3);
+ }
+ // The channel bends around the hull. Collision coordinates stay lane-relative.
+ const curve=reduced?0:(quiet?.28:rush?1:.86)*(.78*sin(.115*distance)+.32*sin(.247*distance));
+ arc=curve*min(4.6,range*1.5);
+ follow+=((reduced?0:range*.085*helm)-follow)*(1-Math.exp(-dt*4.6));
  const steerRate=(x-previousX)/max(.001,dt);previousX=x;
  if(!rush&&abs(steerRate)>1.3&&clock-lastTurn>.55){lastTurn=clock;cue('turn',.65*Math.sign(steerRate))}
- helm+=(clamp(-.72,steerRate*.32,.72)-helm)*(1-Math.exp(-dt*9));
+ helm+=(clamp(-.72,steerRate*(rush?.148:.29)+curve*.21,.72)-helm)*(1-Math.exp(-dt*9));
  bank+=(helm*min(1,speed*.74)-bank)*(1-Math.exp(-dt*6.2));
  swell-=dt*(speed*1.54+.62);landTime=max(0,landTime-dt);
  if(swell<=0&&flight<0&&swell>-.4){
@@ -463,7 +491,7 @@ function surf(dt){
  if(swell< -3.6){swell=7.8-stage*.82;ringLane=[0,.57,-.63,.22,-.43,.7,-.18][jumps%7];ringWon=false}
  foamClock+=dt;
  if(foamClock>=.035){
-  foamClock=0;trail.push({p:x,d:distance,t:age,air:altitude>.4});
+  foamClock=0;trail.push({p:x,turn:helm,d:distance,t:age,air:altitude>.4});
   if(flight<0&&!reduced&&(speed>1.25||abs(helm)>.28))spray(false)
  }
  trail=trail.filter(q=>age-q.t<2.1&&distance-q.d<3.8);
@@ -471,12 +499,13 @@ function surf(dt){
  cruise+=dt*speed;
  if(rush)return;
  if(quiet){label('tip',age<5?'Drag to steer or simply drift':'');return}
- const message=slow?'Steer clear!':flight>=0?(ringWon?'Ring jump  +3 ★':'Airborne!'):landTime>.34?'Splash!':age<1.4?'Drag to steer · Slide up to boost':swell>0&&swell<4.8?'Aim for the gold ring':age<11?'Dodge rocks and red buoys':'';
+ const gate=gates[0],nearGate=gate&&gate.at-distance<5;
+ const message=feedbackUntil>age?feedback:nearGate?(abs(x-gate.p)<.33?'Hold course':x<gate.p?'Green gate  →':'←  Green gate'):slow?'Steer clear!':flight>=0?(ringWon?'Ring jump  +3 ★':'Airborne!'):landTime>.34?'Splash!':age<1.4?'Drag to steer · Slide up to boost':swell>0&&swell<4.8?'Aim for the gold ring':age<11?'Dodge rocks and red buoys':'';
  label('tip',message)
 }
 function screenPoint(X,Y,D){
  if(!paint)return project(X,Y,4+D);
- return [W*.5+(X-cameraX())*F/(6+D),horizon+(3.1-Y)*F/(6+D)]
+ return [W*.5+(X+bend(D)-cameraX())*F/(6+D),horizon+(3.1-Y)*F/(6+D)]
 }
 function waveHeight(t,u){
  return (.35+.03*sin(u*6+clock*3)+.018*cos(12*u-clock*4))*Math.exp(-t*t*(t<0?3.3:7))
@@ -580,9 +609,10 @@ function mix(){
 }
 function position(node,bus,pan){
  if(audio.createStereoPanner){
-  let stereo=audio.createStereoPanner();stereo.pan.value=pan;node.connect(stereo).connect(bus)
+  let stereo=audio.createStereoPanner();stereo.pan.value=pan;node.connect(stereo).connect(bus);return stereo
  }else node.connect(bus)
 }
+let wakePan,wind,windTone;
 function motor(){
  const a=audio,lim=a.createDynamicsCompressor();
  master=a.createGain();master.gain.value=0;
@@ -602,10 +632,16 @@ function motor(){
   let src=a.createBufferSource(),f=a.createBiquadFilter(),gain=a.createGain();
   src.buffer=b;src.loop=true;src.playbackRate.value=.91+i*.04;
   f.type='lowpass';f.Q.value=-3;f.frequency.value=i===2?1750:570;
-  gain.gain.value=0;src.connect(f).connect(gain);position(gain,buses.water,[-.63,.63,0][i]);src.start();
+  gain.gain.value=0;src.connect(f).connect(gain);const pan=position(gain,buses.water,[-.63,.63,0][i]);if(i===2)wakePan=pan;src.start();
   if(i===2){foam=gain;foamFilter=f}else ocean.push({gain,f})
  }
- for(let [multiple,amp] of [[1,.047],[2.012,.026],[3,.01]]){
+ // Air rush shares the existing noise sample, filtered separately from the wake.
+ const breeze=a.createBufferSource();breeze.buffer=samples[2];breeze.loop=true;
+ breeze.playbackRate.value=.73;
+ wind=a.createGain();wind.gain.value=0;windTone=a.createBiquadFilter();
+ windTone.type='bandpass';windTone.Q.value=.74;
+ breeze.connect(windTone).connect(wind).connect(buses.fx);breeze.start(0,1.8);
+ for(let [multiple,amp] of [[1,.043],[2.012,.022],[3,.012],[4.014,.007],[6,.003]]){
   let o=a.createOscillator(),gain=a.createGain();o.type='sine';o.frequency.value=56*multiple;gain.gain.value=0;
   o.connect(gain).connect(buses.engine);o.start();engineLayers.push({o,gain,multiple,amp})
  }
@@ -631,7 +667,10 @@ function bell(f,pan=0,delay=0,v=.055){
 }
 function cue(name,pan=0){
  if(!enabled)return;
- if(name==='turn')voice('water',1150,370,.68,.125,pan*.74,0,.1,true);
+ if(name==='turn'){
+  voice('water',1150,370,.68,.105,pan*.74,0,.1,true);
+  voice('water',1930,650,.57,.068,-pan*.82,.12,.085,true)
+ }
  if(name==='jump')voice('water',480,1750,.81,.16,pan,0,.14,true);
  if(name==='shield'){bell(293.66,-.17);bell(440,.17,.13)}
  if(name==='near')voice('fx',1740,470,.56,.124,pan*.7,0,.085,true);
@@ -656,11 +695,15 @@ function ambience(){
   smooth(ocean[i].gain.gain,moving?.135+.076*wash:0,.28);
   smooth(ocean[i].f.frequency,385+495*wash,.32)
  }
+ const gust=preview?0:min(1,rate/4);
+ if(wakePan)smooth(wakePan.pan,preview?0:clamp(-.7,-helm*.91,.7),.12);
+ smooth(wind.gain,active&&!quiet?.013+.046*gust+(air?.042:0)+(boostTime?.028:0):0,.23);
+ smooth(windTone.frequency,360+gust*920+(air?480:0)+sin(t*1.6)*60,.2);
  smooth(foam.gain,moving&&!air?.061+.026*rate+.057*turn:0,.14);
  smooth(foamFilter.frequency,780+rate*235+turn*530,.17);
  for(let {o,gain,multiple,amp} of engineLayers){
-  smooth(o.frequency,(49+rate*14+sin(t*2.8)*.63+turn*2.5)*multiple,.17);
-  smooth(gain.gain,moving?amp*(.61+min(2,rate)*.18)*(air?.46:1)*(quiet&&!preview?.45:1):0,.14)
+  smooth(o.frequency,(49+rate*14+sin(t*2.8)*.63+turn*2.5+(air?8:0)+sin(t*10)*.43)*multiple,.17);
+  smooth(gain.gain,moving?amp*(.61+min(2,rate)*.18)*(.96+.04*sin(t*13+multiple))*(air?.46:1)*(quiet&&!preview?.45:1):0,.14)
  }
 }
 function bump(){cue('hit')}
@@ -694,12 +737,14 @@ function openMixer(){
 }
 function spawn(first){
  let p=first?-.56:Math.random()*1.36-.68;
+ const gate=gates.find(g=>abs(g.at-(distance+(first?8:11)))<2.8);
+ if(gate&&abs(p-gate.p)<.65)p=gate.p>0?-.72:.72;
  obstacle={p,z:first?12:15,rock:!first&&Math.random()<.5,base:p,hit:false}
 }
 function drive(dt){
  slow=max(0,slow-dt);
  let boost=keys.arrowup||keys.w?1:keys.arrowdown||keys.s?-.68:throttle;
- const target=quiet?max(.06,.63+boost*.85):slow>0?.13:1+boost;
+ const target=quiet?max(.06,.63+boost*.85):slow>0?.13:1+boost+(boostTime?.45:0);
  speed+=(target-speed)*(1-Math.exp(-dt*(slow?9:target<speed?1.85:2.45)));
  if(quiet){stage=Math.floor(distance/42)%3;return}
  label('speed',Math.round(speed*12)+' kn');
@@ -730,6 +775,7 @@ let rush=false,lane=0,rows=[],tokens=[],lives,guard,cooldown,invuln,streak,multi
 const spacing=.81;
 try{record=+localStorage.getItem('bay-rush-record')||0;recordM=+localStorage.getItem('bay-rush-distance')||0}catch{}
 function resetRun(){
+ if(playing&&!rush&&!quiet)gates=[.52,-.57,.18,-.5,.6,-.2,.58,-.54,.16].map((p,i)=>({p,at:11+i*13.4}));
  lane=0;rows=[];tokens=[];lives=3;guard=cooldown=invuln=streak=magnet=runScore=0;
  multiplier=1;nextRow=11;rowIndex=0;safeLane=0;feedback='';feedbackUntil=0;swipe=null;
  if(playing&&rush){
@@ -737,9 +783,49 @@ function resetRun(){
   for(let i=1;i<=3;i++)tokens.push({p:0,at:i*1.3,kind:'star'});
   while(nextRow<39)addRow()
  }
- Object.assign(display,{route:'',life:'♥♥♥',ability:'↓ Shield',progress:0,speed:'12 kn',
+ Object.assign(display,{chain:0,route:'',life:'♥♥♥',ability:'↓ Shield',progress:0,speed:'12 kn',
   score:rush?'★ 0':'⭐ 0',tip:playing?(rush?'Follow the stars':'Drag to steer · ← →'):''});
  if(quiet&&playing){speed=.63;stars=[];swell=1e8}
+}
+// Free Sail runs a nine-gate slalom. In Rush the gates mark reachable openings.
+function checkGates(){
+ while(gates.length&&distance>=gates[0].at){
+  const gate=gates.shift();
+  if(abs(x-gate.p)>.33){chain=0;continue}
+  gateCount++;chain++;
+  const turbo=chain%3===0;
+  if(turbo)boostTime=2.4;
+  if(rush)runScore+=turbo?150:60;
+  else{points+=turbo?5:2;score()}
+  flash(turbo?'Three gates · Tailwind!':rush?'Gate  +60':'Gate  +2 ★',1.15);
+  gateSound(gate.p,turbo);
+  const [a,b]=screenPoint(x*range,.55+altitude,0);
+  for(let i=0;i<12;i++)sparks.push({a,b,t:0,i})
+ }
+}
+function markers(){
+ if(!playing||quiet)return;
+ function panel(c,points){
+  if(paint)face3(c,points.map(([u,y,d])=>[u,y,distance+6+d]));
+  else poly('#'+c.toString(16).padStart(6,'0'),...points.flatMap(v=>screenPoint(...v)))
+ }
+ for(let i=gates.length-1;i>=0;i--){
+  const {p,at}=gates[i],d=at-distance;
+  if(d>23)continue;
+  for(let side of [-1,1]){
+   const u=(p+side*.39)*range,w=min(.075,range*.043),bob=.036*sin(clock*2+at+side);
+   function band(y,t,r,color){
+    panel(color,[[u-r,y,d],[u+r,y,d],[u+r,y+t,d],[u-r,y+t,d]])
+   }
+   band(0,.19+bob,w*1.65,0x124859);
+   band(.18+bob,1.04,w*.48,0x19384a);
+   band(.26+bob,.35,w,0x14d6ac);
+   band(.61+bob,.11,w,0xfff8d5);
+   const y=1.22+bob,k=u+side*w*4;
+   panel(0x13ddb1,[[u,y,d],[k,y-.04,d],[k-side*w,y-.19,d],[k,y-.34,d],[u,y-.31,d]]);
+   band(y,.055,w*.8,0xffec92)
+  }
+ }
 }
 function addRow(){
  const n=rowIndex++,at=nextRow;
@@ -750,6 +836,7 @@ function addRow(){
  }
  let blocked=jump?[]:n===0?[0]:[-1,0,1].filter(i=>i!==safeLane);
  if(n>1&&!jump&&n%3===2)blocked=blocked.filter(i=>i===before);
+ if(!jump&&n%3!==1)gates.push({at,p:safeLane*spacing});
  rows.push({at,jump,blocked,passed:false});
  for(let j=0;j<5;j++){
   let kind=j===2&&n%6===2?'magnet':'star';
@@ -780,9 +867,13 @@ function openPanel(){
 function runStep(dt){
  age+=dt;slow=max(0,slow-dt);guard=max(0,guard-dt);cooldown=max(0,cooldown-dt);
  invuln=max(0,invuln-dt);magnet=max(0,magnet-dt);
- speed+=((slow?1.1:min(3.95,2.2+distance*.009))-speed)*(1-Math.exp(-5*dt));
+ speed+=((slow?1.1:min(3.95,2.2+distance*.009)+(boostTime?.42:0))-speed)*(1-Math.exp(-5*dt));
  distance+=dt*1.54*speed;
- x+=(aim-x)*(1-Math.exp(-dt*13));surf(dt);
+ // Critically damped lane changes retain momentum on a quick reversal.
+ const gap=x-aim,impulse=lateral+24*gap,decay=Math.exp(-24*dt);
+ x=clamp(-spacing,aim+(gap+impulse*dt)*decay,spacing);
+ lateral=(lateral-24*impulse*dt)*decay;
+ surf(dt);
  const section=Math.floor(distance/42);
  if(stage!==section%3){stage=section%3;flash(places[stage],1.15);note(7)}
  while(nextRow<distance+37)addRow();
@@ -824,7 +915,7 @@ function runStep(dt){
   let open=[-1,0,1].filter(i=>!front.blocked.includes(i)).sort((a,b)=>abs(a-lane)-abs(b-lane))[0];
   hint=open<lane?'←  Move left':'Move right  →'
  }
- label('tip',feedbackUntil>age&&left>2.5?feedback:hint);
+ label('tip',feedbackUntil>age&&left>2.5?feedback:hint|| (boostTime?'Tailwind  '+Math.ceil(boostTime)+'s':''));
  let meters=Math.floor(distance*5),total=runScore+meters;
  label('score','★ '+total+'  ×'+multiplier);
  label('life','♥'.repeat(lives)+'♡'.repeat(3-lives));
@@ -835,19 +926,18 @@ function runStep(dt){
   const high=total>record;record=max(record,total);recordM=max(recordM,meters);
   try{localStorage.setItem('bay-rush-record',record);localStorage.setItem('bay-rush-distance',recordM)}catch{}
   display.heading=high?'New high score!':'Run complete';
-  display.message=total+' points · '+meters+' m · '+points+' stars. Best score '+record+'.';
+  display.message=total+' points · '+meters+' m · '+points+' stars · '+gateCount+' gates. Best score '+record+'.';
   display.resume='Run again';openPanel()
  }
 }
 // All course geometry shares one projection in WebGL and Canvas.
 function bend(d){
- if(reduced)return 0;
- return range*.64*sin(distance*.096)*Math.sin(clamp(0,d/23,1)*1.57)**2
+ return d<=0?0:arc*d*d/(144+d*d)
 }
 function course(){
  const track=spacing*range;
  function patch(c,pts){
-  pts=pts.map(([u,y,d])=>[u+bend(d),y,d]);
+
   if(paint)face3(c,pts.map(([u,y,d])=>[u,y,d+6+distance]));
   else poly('#'+c.toString(16).padStart(6,'0'),...pts.flatMap(v=>screenPoint(...v)))
  }
@@ -921,7 +1011,7 @@ function glowLights(){
  for(let [X,Z,s] of lights){
   let d=Z-distance;
   if(d<2||d>28)continue;
-  let a=W*.5+(X-cameraX())*F/d,b=horizon+((playing?3.1:1.52)-.67-s*5.25)*F/d;
+  let a=W*.5+(X+bend(d-6)-cameraX())*F/d,b=horizon+((playing?3.1:1.52)-.67-s*5.25)*F/d;
   let r=F*s/d*(.76+.36*sin(clock*2+Z));
   if(a< -r||a>W+r)continue;
   const glow=ctx.createRadialGradient(a,b,0,a,b,r);
@@ -938,9 +1028,9 @@ function rushFX(){
  if(invuln>1&&!reduced){ctx.fillStyle='#ff563623';ctx.fillRect(0,0,W,H)}
 }
 function start(active){
- resetSurf();playing=active;finished=false;stage=0;resize();speed=1;slow=throttle=0;spawn(true);x=aim=age=distance=points=0;keys={};sparks=[];
+ resetSurf();playing=active;finished=false;stage=0;resize();speed=1;slow=throttle=0;x=aim=age=distance=points=0;keys={};sparks=[];
  stars=[0,.55,.82,.16,-.5,-.85].map((p,i)=>({p,z:7+i*3.3}));
- resetRun();publish()
+ resetRun();spawn(true);publish()
 }
 function info(){
  swipe=null;
@@ -949,6 +1039,7 @@ function info(){
  display.message=(playing?points+(points===1?' star collected. ':' stars collected. '):'')+'Drag left or right to steer. Slide up to accelerate or down to slow down. You can also use the arrow keys. Waves launch you automatically. Aim for the gold rings to earn three stars each. Dodge buoys and rocks through three channels. A bump slows you briefly.';
  if(rush)display.message='Swipe left or right to follow the stars. Swipe up to jump striped barriers. Swipe down for a shield. Use the arrow keys or WASD on desktop. Rocks cost one heart. Magnets pull in nearby stars. Every eight stars increases your multiplier, up to ×5.';
  if(quiet)display.message='Let the boat glide, or steer with a gentle drag. Slide up to accelerate and down to slow almost to a stop. The arrow keys work too. Stay as long as you like.';
+ if(!quiet)display.message+=' Steer between green flags for bonus points. Three in a row give a short speed boost.';
  display.resume=playing?'Keep sailing':'Got it';openPanel()
 }
 onkeydown=e=>{
@@ -973,7 +1064,7 @@ function steer(e){
   swipe.done=true;
   moveRun(abs(dx)>abs(dy)?Math.sign(dx):dy<0?'up':'down');return
  }
- throttle=clamp(-.68,(anchor-e.clientY)/(H*.24),1);if(playing)aim=clamp(-1,quiet&&swipe?swipe.from+(e.clientX-swipe.u)/(W*.42):(e.clientX/W-.5)/.3354,1)}
+ throttle=clamp(-.68,(anchor-e.clientY)/(H*.24),1);if(playing)aim=clamp(-1,swipe?swipe.from+(e.clientX-swipe.u)/(W*.42):(e.clientX/W-.5)/.3354,1)}
 canvas.onpointerdown=e=>{if(!playing||modal.open||mixer.open||e.isPrimary===false)return;swipe={u:e.clientX,v:e.clientY,from:aim};anchor=e.clientY;canvas.setPointerCapture(e.pointerId);steer(e)};
 canvas.onpointerup=e=>{
  if(e.isPrimary===false)return;
@@ -981,10 +1072,10 @@ canvas.onpointerup=e=>{
   steer(e);
   if(!swipe.done)moveRun(e.clientX<W*.33?-1:e.clientX>W*.67?1:'up')
  }
- swipe=null
+ throttle=0;swipe=null
 };
 canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(e.isPrimary!==false){throttle=0;swipe=null}};
-canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))steer(e)};
+canvas.onpointermove=e=>{if(swipe&&!modal.open&&!mixer.open&&canvas.hasPointerCapture(e.pointerId))steer(e)};
 function step(dt){
  age+=dt;drive(dt);distance+=dt*1.54*speed;
  let dir=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.a));
@@ -1018,6 +1109,7 @@ function renderer(g){
  attribute vec3 pos,col;
  uniform vec4 eye;
  uniform vec4 view;
+ uniform float arc;
  uniform float pass;
  varying vec3 rgb;
  varying vec2 uv;
@@ -1026,6 +1118,8 @@ function renderer(g){
    uv=pos.xy;rgb=col;fog=0.;
    if(pass==0.){gl_Position=vec4(pos.xy,.99999,1.);return;}
    vec3 p=vec3(pos.x-eye.x,pass*pos.y-eye.y,pos.z-eye.z);
+   float ahead=max(0.,p.z-6.);
+   p.x+=arc*ahead*ahead/(144.+ahead*ahead);
    gl_Position=vec4(p.x*view.x,p.y*view.y+view.z*p.z,p.z*1.002-.18,p.z);
    fog=smoothstep(6.,74.,p.z)*.87;
  }`;
@@ -1121,7 +1215,7 @@ function renderer(g){
  g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));
  g.useProgram(program);g.enable(g.DEPTH_TEST);
  const uniform=n=>g.getUniformLocation(program,n),pass=uniform('pass'),eye=uniform('eye'),view=uniform('view');
- const dusk=uniform('dusk'),hull=uniform('hull');
+ const arcLoc=uniform('arc'),dusk=uniform('dusk'),hull=uniform('hull');
  const quad=g.createBuffer(),land=g.createBuffer(),moving=g.createBuffer();
  function upload(buffer,arr){
   g.bindBuffer(g.ARRAY_BUFFER,buffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(arr),buffer===moving?g.DYNAMIC_DRAW:g.STATIC_DRAW);buffer.count=arr.length/6
@@ -1151,7 +1245,7 @@ function renderer(g){
   if(last!==id){batch=[];landscape(block);upload(land,batch);last=id}
   batch=[];objects();upload(moving,batch);
   const cam=playing?3.1:1.52;
-  g.uniform1f(dusk,night?1:0);
+  g.uniform1f(arcLoc,arc);g.uniform1f(dusk,night?1:0);
   g.uniform4f(hull,x*range,shipSize(),playing?helm+.04*sin(clock):1.04+.095*sin(clock*.38),altitude);
   g.uniform4f(eye,cameraX(),cam,distance,distance);
   g.uniform4f(view,2*F/W,2*F/H,1-2*horizon/H,clock);
@@ -1169,7 +1263,7 @@ surface.hidden=!paint;
 if(!paint){canvas.dataset.basic="yes";resize()}
 surface.onwebglcontextlost=e=>{e.preventDefault();surface.hidden=true;paint=null;canvas.dataset.basic="yes";resize()};
 surface.onwebglcontextrestored=()=>{paint=renderer(gl);surface.hidden=false;delete canvas.dataset.basic;resize()};
-function cameraX(){return x*range*.36}
+function cameraX(){return x*range*.36+follow}
 function face3(color,pts,light=1){
  let c=typeof color==='number'?color:parseInt(color.slice(1),16);
  let R=(c>>16)*light/255,G=(c>>8&255)*light/255,B=(c&255)*light/255;
@@ -1421,7 +1515,7 @@ function dolphins(){
 }
 function objects(){
  let z=distance+6,u=x*range;
- ship();wave();dolphins();
+ ship();wave();dolphins();markers();
  if(playing&&rush)course();
  if(playing&&!rush&&!quiet){
   let o=obstacle,a=o.p*range,d=z+o.z-4;
@@ -1459,7 +1553,7 @@ function objects(){
    let q=trail[i],p=trail[i-1];if(q.air||p.air)continue;
    function wp(k,w){
     let d=distance-k.d;
-    return [k.p*range+side*(shipSize()*.33+d*.32+.045*sin(k.t*23)+w*(1-d/4)),.018,6+k.d-.22]
+    return [k.p*range+side*(shipSize()*.33+d*(.32-side*k.turn*.14)+.045*sin(k.t*23)+w*(1-d/4)),.018,6+k.d-.22]
    }
    face3(i%4?0x94eee7:0xffffff,[wp(p,0),wp(q,0),wp(q,.076),wp(p,.076)])
   }
@@ -1473,13 +1567,13 @@ function voyage(){
  let next=min(3,Math.floor(distance/42));
  if(next>stage){stage=next;if(stage<3)note(7)}
  label('progress',Math.floor(distance));
- label('route',(min(3,stage+1))+' / 3  ·  '+places[min(2,stage)]);
+ label('route',(min(3,stage+1))+' / 3 · '+places[min(2,stage)]+' · '+gateCount+'/9');
  if(stage===3&&!finished){
   finished=true;cue("finish");best=max(best,points);
   try{localStorage.setItem('drift-best',best)}catch{}
   keys={};throttle=0;
   display.heading='Voyage complete!';
-  display.message='You crossed all three channels and collected '+points+(points===1?' star.':' stars.')+' You made '+jumps+' jumps and caught '+rings+' rings. Best voyage · '+best+' ★';
+  display.message='You crossed all three channels and collected '+points+(points===1?' star.':' stars.')+' You made '+jumps+' jumps and caught '+rings+' rings. Gates '+gateCount+'/9. Best voyage · '+best+' ★';
   display.resume='Sail again';openPanel()
  }
 }
@@ -1499,7 +1593,7 @@ function frame(now){
   if(paint){
    ctx.clearRect(0,0,W,H);paint();glowLights();
   }else{
-  sky();water();dolphins();
+  sky();water();dolphins();markers();
   if(playing&&rush)course();
   else if(playing)stars.sort((a,b)=>b.z-a.z).forEach((s,i)=>star(s.p,s.z,i));
   if(playing&&!rush&&!quiet&&(obstacle.z>=4||altitude>=.57))hazard();
@@ -1583,6 +1677,8 @@ function HUD({state:s}){
  return h('main',null,
   s.id==='rush'&&button('ability',s.ability,()=>moveRun('down')),
   s.id!=='quiet'&&h('div',{id:'route'},h('span',null,s.route),
+   h('div',{className:'chain','aria-label':s.chain===3?'Tailwind active':s.chain+' of 3 gates'},
+    [1,2,3].map(i=>h('i',{key:i,className:i<=s.chain?'lit':''}))),
    s.id==='relax'&&h('progress',{value:s.progress,max:126,'aria-label':'Voyage progress'})),
   h('div',{id:'tip','aria-live':'polite'},s.tip))
 }
