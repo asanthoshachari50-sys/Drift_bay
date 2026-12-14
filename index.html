@@ -100,32 +100,19 @@ header button:hover{background:#0b293fb8}
  #play{bottom:32px}#modes{bottom:86px}
 }
 @media(max-height:440px){#title #record{display:none}#title{top:15vh}header{inset:8px 2vw auto;gap:4px}header button{min-width:36px;height:36px}}
+#restart{background:#d9f2f4}
+.presets button[aria-pressed=true]{color:white;background:#096672;box-shadow:inset 0 0 0 2px #53bebb}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb54a;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ dialog[open]{animation:rise .18s ease-out}
+ #modes button{transition:background .18s,color .18s}
+}
 </style>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
-<header>
-<span class="spacer"></span>
-<span hidden id="score"></span>
-<span hidden id="life"></span><span hidden id="speed"></span><button id="tune" aria-label="Sound mixer"><svg viewBox="0 0 24 24"><path d="M5 3v5m0 5v8m7-18v10m0 5v3m7-18v3m0 5v10"/><circle cx="5" cy="10.5" r="2.4"/><circle cx="12" cy="15.5" r="2.4"/><circle cx="19" cy="8.5" r="2.4"/></svg></button><button id="light" aria-label="Switch to moonlight"></button><button id="sound" aria-label="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
-<button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3"/></svg></button>
-<button hidden id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path style="stroke-width:4" d="M8 6V18M16 6V18"/></svg></button>
-</header>
-<main>
-<div id="title"><h1>Drift <em>Bay</em></h1><p id="record">Open water</p></div>
-<div id="modes"><button id="quiet" aria-pressed="true">Quiet Cove</button><button id="rush" aria-pressed="false">Bay Rush</button><button id="relax" aria-pressed="false">Free Sail</button></div>
-<footer id="brand"><svg viewBox="0 0 42 22" aria-hidden="true"><path d="M2 18 12 4l9 13 9-13 10 14M10 18l5-7m12 0 5 7M16 6l5-4 5 4"/></svg>Maara Studios</footer><button hidden id="ability">↓ Shield</button>
-<button id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></svg><span id="action">Start run</span></button>
-<div hidden id="route"><span></span><progress max="126" value="0"></progress></div><div id="tip" aria-live="polite"></div>
-</main>
-<dialog><h2></h2><p></p><button id="resume">Resume</button><button id="pauseMix">Sound mixer</button><button id="home">Return to bay</button></dialog>
-<dialog id="mixer" aria-labelledby="mixTitle">
-<h2 id="mixTitle">Sound mixer</h2>
-<p id="mixhelp">Adjust the mix as you listen.</p>
-<div class="presets"><button id="gentle">Gentle</button><button id="seaonly">Water only</button></div>
-<label>Water <output id="v-water"></output><input id="mix-water" type="range" min="0" max="100"></label>
-<label>Engine <output id="v-engine"></output><input id="mix-engine" type="range" min="0" max="100"></label>
-<label>Game effects <output id="v-fx"></output><input id="mix-fx" type="range" min="0" max="100"></label>
-<div class="presets"><button id="mixmute">Mute all</button><button id="listen">Test chime</button></div>
-<button id="done">Done</button></dialog>
+<div id="ui"></div>
+<dialog aria-labelledby="panelTitle"></dialog>
+<dialog id="mixer" aria-labelledby="mixTitle"></dialog>
+<script src="./react-18.3.1.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),canvas=$('#hud'),ctx=canvas.getContext('2d'),modal=$('dialog');
@@ -153,11 +140,9 @@ let night=false;
 try{night=localStorage.getItem('bay-light')==='night'}catch{}
 function lightMode(){
  document.body.classList.toggle('night',night);
- $('#light').setAttribute('aria-label',night?'Switch to daylight':'Switch to moonlight');
- $('#light').innerHTML=night?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>':'<svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></svg>';
 }
 lightMode();
-$('#light').onclick=()=>{night=!night;lightMode();try{localStorage.setItem('bay-light',night?'night':'day')}catch{}};
+function toggleLight(){night=!night;lightMode();try{localStorage.setItem('bay-light',night?'night':'day')}catch{}};
 function sky(){
  let sunset=playing&&stage===1;
  wash(0,horizon,...(night?['#05132e','#183473','#348498','#f0bfa3']:sunset?['#7358b1','#ff956f','#ffe8b9']:['#4982a8','#a2cfdf','#fff3c6']));
@@ -485,9 +470,9 @@ function surf(dt){
  drops=drops.filter(q=>{q.t+=dt;return q.t<q.vy/5.6});
  cruise+=dt*speed;
  if(rush)return;
- if(quiet){label('#tip',age<5?'Drag to steer or simply drift':'');return}
+ if(quiet){label('tip',age<5?'Drag to steer or simply drift':'');return}
  const message=slow?'Steer clear!':flight>=0?(ringWon?'Ring jump  +3 ★':'Airborne!'):landTime>.34?'Splash!':age<1.4?'Drag to steer · Slide up to boost':swell>0&&swell<4.8?'Aim for the gold ring':age<11?'Dodge rocks and red buoys':'';
- if($('#tip').textContent!==message)$('#tip').textContent=message
+ label('tip',message)
 }
 function screenPoint(X,Y,D){
  if(!paint)return project(X,Y,4+D);
@@ -556,7 +541,6 @@ function bubbles(){
  }
  ctx.restore()
 }
-
 function sprayFX(){
  if(!playing)return;
  ctx.save();
@@ -581,7 +565,6 @@ function sprayFX(){
  }
  ctx.restore()
 }
-
 // Each sound family has its own gain stage, with a single soft master ceiling.
 const mixer=$('#mixer'),levels={water:76,engine:24,fx:52};
 let buses={},master,foam,foamFilter,engineLayers=[],ocean=[],samples=[],lastMix=-10,lastTurn=-1,lastBell=-1;
@@ -688,19 +671,13 @@ function note(n){
 }
 let soundChoice='on';
 try{soundChoice=localStorage.getItem('bay-audio')||'on'}catch{}
-function soundIcon(){
- let on=soundChoice==='on';
- $('#waves').setAttribute('d',on?'M16 9Q19 12 16 15M19 5Q26 12 19 19':'M17 10l5 5m0-5-5 5');
- $('#sound').setAttribute('aria-label',on?'Mute sound':'Enable sound');
- $('#mixmute').textContent=on?'Mute all':'Enable sound';
- $('#mixhelp').textContent=on?'Adjust the mix as you listen.':'Sound is muted.'
-}
+const display={};let dirty=false;
 function enableAudio(){
  try{
   if(!audio){audio=new AudioContext();motor()}
-  enabled=true;audio.resume();mix()
+  enabled=true;audio.resume();mix();display.error=''
  }catch{
-  enabled=false;soundChoice='off';$('#mixhelp').textContent='Audio is unavailable in this browser.';soundIcon()
+  enabled=false;soundChoice='off';display.error='Audio is unavailable in this browser.'
  }
 }
 function remember(){
@@ -709,31 +686,12 @@ function remember(){
 function toggleSound(){
  if(soundChoice==='on'){soundChoice='off';enabled=false;mix()}
  else{soundChoice='on';enableAudio();if(!playing)bell(329.63)}
- soundIcon();remember()
+ remember()
 }
-$('#sound').onclick=$('#mixmute').onclick=toggleSound;
 function openMixer(){
  keys={};swipe=null;throttle=0;
  mixer.showModal();if(soundChoice==='on')enableAudio()
 }
-$('#tune').onclick=$('#pauseMix').onclick=openMixer;
-$('#done').onclick=()=>mixer.close();
-$('#listen').onclick=()=>{
- if(soundChoice==='off')toggleSound();else cue('shield')
-};
-function syncMix(){
- for(let key in levels){
-  const slider=$('#mix-'+key);
-  slider.setAttribute("aria-label",({water:"Water",engine:"Engine",fx:"Game effects"})[key]);slider.value=levels[key];$('#v-'+key).textContent=levels[key]+'%';
-  slider.oninput=()=>{levels[key]=Number(slider.value);$('#v-'+key).textContent=slider.value+'%';$('#listen').disabled=levels.fx===0;mix();remember()};
-  if(key==='fx')slider.onchange=()=>bell(369.99)
- }
- $('#listen').disabled=levels.fx===0;
- mix();remember()
-}
-$('#gentle').onclick=()=>{Object.assign(levels,{water:76,engine:24,fx:52});syncMix()};
-$('#seaonly').onclick=()=>{Object.assign(levels,{water:78,engine:0,fx:0});syncMix()};
-soundIcon();syncMix();
 function spawn(first){
  let p=first?-.56:Math.random()*1.36-.68;
  obstacle={p,z:first?12:15,rock:!first&&Math.random()<.5,base:p,hit:false}
@@ -744,7 +702,7 @@ function drive(dt){
  const target=quiet?max(.06,.63+boost*.85):slow>0?.13:1+boost;
  speed+=(target-speed)*(1-Math.exp(-dt*(slow?9:target<speed?1.85:2.45)));
  if(quiet){stage=Math.floor(distance/42)%3;return}
- label('#speed',Math.round(speed*12)+' kn');
+ label('speed',Math.round(speed*12)+' kn');
  let o=obstacle;o.z-=dt*1.54*speed;
  if(!o.rock)o.p=o.base+.17*sin(distance*.55);
  if(altitude<.57&&!o.hit&&abs(o.z-4)<.68&&abs(o.p-x)<clamp(.13,(o.rock?.20:.16)*H/W,.36)){
@@ -752,7 +710,6 @@ function drive(dt){
   aim=clamp(-1,o.p+(o.p>0?-.52:.52),1)
  }
  if(o.z<1.32)spawn(false);
-
 }
 function star(pos,z,i){
  let [a,b]=project(pos*range,0,z),r=min(W*.06,F/z*.19),v=b-r*(1.55+.23*sin(clock*2+i));
@@ -764,7 +721,7 @@ function star(pos,z,i){
  diamond(a-r*.78,v-r*.72,r*.21)
 }
 function score(){
- label('#score','⭐ '+points);
+ label('score','⭐ '+points);
 }
 // Bay Rush uses distance-based rows. Every rock pattern has an open lane.
 // The rest of the game shares the hull, animation, audio and renderers.
@@ -772,22 +729,7 @@ let rush=false,lane=0,rows=[],tokens=[],lives,guard,cooldown,invuln,streak,multi
     nextRow,rowIndex,safeLane,feedback,feedbackUntil,record=0,recordM=0,magnet,runScore,swipe;
 const spacing=.81;
 try{record=+localStorage.getItem('bay-rush-record')||0;recordM=+localStorage.getItem('bay-rush-distance')||0}catch{}
-function mode(flag){
- quiet=flag==='quiet';rush=flag===true;
- $('#quiet').setAttribute('aria-pressed',String(quiet));
- $('#rush').setAttribute('aria-pressed',String(rush));
- $('#relax').setAttribute('aria-pressed',String(!flag));
- if(quiet){
-  $('#action').textContent='Start drifting';
-  $('#record').textContent='Open water · No time limit';
-  return
- }
- $('#action').textContent=flag?'Start run':'Set sail';
- $('#record').textContent=flag?(record?'Best run   •   '+record+' pts   /   '+recordM+' m':'Three lanes · Three lives'):'Three channels · Collect stars'
-}
-$('#quiet').onclick=()=>mode('quiet');$('#rush').onclick=()=>mode(true);$('#relax').onclick=()=>mode(false);
 function resetRun(){
- $("#light").hidden=playing;
  lane=0;rows=[];tokens=[];lives=3;guard=cooldown=invuln=streak=magnet=runScore=0;
  multiplier=1;nextRow=11;rowIndex=0;safeLane=0;feedback='';feedbackUntil=0;swipe=null;
  if(playing&&rush){
@@ -795,15 +737,9 @@ function resetRun(){
   for(let i=1;i<=3;i++)tokens.push({p:0,at:i*1.3,kind:'star'});
   while(nextRow<39)addRow()
  }
- $('#modes').hidden=$('#record').hidden=playing;
- $('#life').hidden=$('#ability').hidden=!(playing&&rush);
- $('#speed').hidden=!playing||rush;
- $('#route progress').hidden=rush;
- label('#route span','');
- label('#score',rush?'★ 0':'⭐ 0');
- $('#tune').hidden=playing;
- if(quiet&&playing){speed=.63;stars=[];swell=1e8;$('#score').hidden=$('#speed').hidden=$('#route').hidden=true}
- if(!playing)mode(quiet?'quiet':rush);else if(rush)$('#tip').textContent='Follow the stars'
+ Object.assign(display,{route:'',life:'♥♥♥',ability:'↓ Shield',progress:0,speed:'12 kn',
+  score:rush?'★ 0':'⭐ 0',tip:playing?(rush?'Follow the stars':'Drag to steer · ← →'):''});
+ if(quiet&&playing){speed=.63;stars=[];swell=1e8}
 }
 function addRow(){
  const n=rowIndex++,at=nextRow;
@@ -834,8 +770,12 @@ function moveRun(action){
   if(abs(lane+action)<=1)cue('turn',action*.72);lane=clamp(-1,lane+action,1);aim=lane*spacing
  }
 }
-function label(selector,value){
- const el=$(selector);if(el.textContent!==value)el.textContent=value
+function label(key,value){
+ if(display[key]!==value){display[key]=value;dirty=true}
+}
+function openPanel(){
+ ReactDOM.flushSync(publish);
+ modal.showModal()
 }
 function runStep(dt){
  age+=dt;slow=max(0,slow-dt);guard=max(0,guard-dt);cooldown=max(0,cooldown-dt);
@@ -884,19 +824,19 @@ function runStep(dt){
   let open=[-1,0,1].filter(i=>!front.blocked.includes(i)).sort((a,b)=>abs(a-lane)-abs(b-lane))[0];
   hint=open<lane?'←  Move left':'Move right  →'
  }
- label('#tip',feedbackUntil>age&&left>2.5?feedback:hint);
+ label('tip',feedbackUntil>age&&left>2.5?feedback:hint);
  let meters=Math.floor(distance*5),total=runScore+meters;
- label('#score','★ '+total+'  ×'+multiplier);
- label('#life','♥'.repeat(lives)+'♡'.repeat(3-lives));
- label('#route span',places[stage]+'  ·  '+meters+' m');
- label('#ability',(magnet?'Magnet '+Math.ceil(magnet)+'s  ·  ':'')+(guard?'Protected '+Math.ceil(guard)+'s':cooldown?'Shield '+Math.ceil(cooldown)+'s':'↓ Shield'));
+ label('score','★ '+total+'  ×'+multiplier);
+ label('life','♥'.repeat(lives)+'♡'.repeat(3-lives));
+ label('route',places[stage]+'  ·  '+meters+' m');
+ label('ability',(magnet?'Magnet '+Math.ceil(magnet)+'s  ·  ':'')+(guard?'Protected '+Math.ceil(guard)+'s':cooldown?'Shield '+Math.ceil(cooldown)+'s':'↓ Shield'));
  if(!lives){
   finished=true;cue("finish");keys={};swipe=null;
   const high=total>record;record=max(record,total);recordM=max(recordM,meters);
   try{localStorage.setItem('bay-rush-record',record);localStorage.setItem('bay-rush-distance',recordM)}catch{}
-  $('h2').textContent=high?'New high score!':'Run complete';
-  $('dialog p').textContent=total+' points · '+meters+' m · '+points+' stars. Best score '+record+'.';
-  $('#resume').textContent='Run again';$('#home').hidden=false;modal.showModal()
+  display.heading=high?'New high score!':'Run complete';
+  display.message=total+' points · '+meters+' m · '+points+' stars. Best score '+record+'.';
+  display.resume='Run again';openPanel()
  }
 }
 // All course geometry shares one projection in WebGL and Canvas.
@@ -997,33 +937,22 @@ function rushFX(){
  }
  if(invuln>1&&!reduced){ctx.fillStyle='#ff563623';ctx.fillRect(0,0,W,H)}
 }
-
-$('#ability').onclick=()=>moveRun('down');
 function start(active){
  resetSurf();playing=active;finished=false;stage=0;resize();speed=1;slow=throttle=0;spawn(true);x=aim=age=distance=points=0;keys={};sparks=[];
  stars=[0,.55,.82,.16,-.5,-.85].map((p,i)=>({p,z:7+i*3.3}));
- for(let id of ['brand','title','play','help'])$('#'+id).hidden=active;
- for(let id of ['score','speed','pause','route'])$('#'+id).hidden=!active;
- $('#tip').textContent=active?'Drag to steer · ← →':'';score();resetRun()
+ resetRun();publish()
 }
-$('#play').onclick=()=>{
- if(soundChoice==='on')enableAudio();
- start(true)
-};
 function info(){
  swipe=null;
  keys={};throttle=0;
- $('h2').textContent=playing?'Taking a breather':'How to play';
- $('dialog p').textContent=(playing?points+(points===1?' star collected. ':' stars collected. '):'')+'Drag left or right to steer. Slide up to accelerate or down to slow down. You can also use the arrow keys. Waves launch you automatically. Aim for the gold rings to earn three stars each. Dodge buoys and rocks through three channels. A bump slows you briefly.';
- if(rush)$('dialog p').textContent='Swipe left or right to follow the stars. Swipe up to jump striped barriers. Swipe down for a shield. Use the arrow keys or WASD on desktop. Rocks cost one heart. Magnets pull in nearby stars. Every eight stars increases your multiplier, up to ×5.';
- if(quiet)$('dialog p').textContent='Let the boat glide, or steer with a gentle drag. Slide up to accelerate and down to slow almost to a stop. The arrow keys work too. Stay as long as you like.';
- $('#resume').textContent=playing?'Keep sailing':'Got it';$('#home').hidden=!playing;modal.showModal()
+ display.heading=playing?'Taking a breather':'How to play';
+ display.message=(playing?points+(points===1?' star collected. ':' stars collected. '):'')+'Drag left or right to steer. Slide up to accelerate or down to slow down. You can also use the arrow keys. Waves launch you automatically. Aim for the gold rings to earn three stars each. Dodge buoys and rocks through three channels. A bump slows you briefly.';
+ if(rush)display.message='Swipe left or right to follow the stars. Swipe up to jump striped barriers. Swipe down for a shield. Use the arrow keys or WASD on desktop. Rocks cost one heart. Magnets pull in nearby stars. Every eight stars increases your multiplier, up to ×5.';
+ if(quiet)display.message='Let the boat glide, or steer with a gentle drag. Slide up to accelerate and down to slow almost to a stop. The arrow keys work too. Stay as long as you like.';
+ display.resume=playing?'Keep sailing':'Got it';openPanel()
 }
-$('#pause').onclick=$('#help').onclick=info;
-$('#resume').onclick=()=>{modal.close();if(finished)start(true)};
-$('#home').onclick=()=>{modal.close();start(false)};
 onkeydown=e=>{
- if(modal.open||mixer.open)return;
+ if(modal.open||mixer.open||e.target?.closest?.('button')&&e.key===' ')return;
  if(['Escape','p',' '].includes(e.key)&&playing&&!e.repeat){e.preventDefault();info()}
  else if(rush&&playing){
   const cmd={a:-1,arrowleft:-1,d:1,arrowright:1,w:'up',arrowup:'up',s:'down',arrowdown:'down'}[e.key.toLowerCase()];
@@ -1490,7 +1419,6 @@ function dolphins(){
   }
  }
 }
-
 function objects(){
  let z=distance+6,u=x*range;
  ship();wave();dolphins();
@@ -1536,25 +1464,23 @@ function objects(){
    face3(i%4?0x94eee7:0xffffff,[wp(p,0),wp(q,0),wp(q,.076),wp(p,.076)])
   }
  }
-
 }
 function shipSize(){return playing?min(1.02,W/H*1.45):min(1.35,W/H*2.32)}
-
 let stage=0,finished=false,best=0;
 try{best=Number(localStorage.getItem('drift-best'))||0}catch{}
 const places=['Pine Inlet','Amber Sound','Summit Cove'];
 function voyage(){
  let next=min(3,Math.floor(distance/42));
  if(next>stage){stage=next;if(stage<3)note(7)}
- $('#route progress').value=distance;
- label('#route span',(min(3,stage+1))+' / 3  ·  '+places[min(2,stage)]);
+ label('progress',Math.floor(distance));
+ label('route',(min(3,stage+1))+' / 3  ·  '+places[min(2,stage)]);
  if(stage===3&&!finished){
   finished=true;cue("finish");best=max(best,points);
   try{localStorage.setItem('drift-best',best)}catch{}
   keys={};throttle=0;
-  $('h2').textContent='Voyage complete!';
-  $('dialog p').textContent='You crossed all three channels and collected '+points+(points===1?' star.':' stars.')+' You made '+jumps+' jumps and caught '+rings+' rings. Best voyage · '+best+' ★';
-  $('#resume').textContent='Sail again';$('#home').hidden=false;modal.showModal()
+  display.heading='Voyage complete!';
+  display.message='You crossed all three channels and collected '+points+(points===1?' star.':' stars.')+' You made '+jumps+' jumps and caught '+rings+' rings. Best voyage · '+best+' ★';
+  display.resume='Sail again';openPanel()
  }
 }
 modal.oncancel=e=>{if(finished)e.preventDefault()};
@@ -1576,7 +1502,6 @@ function frame(now){
   sky();water();dolphins();
   if(playing&&rush)course();
   else if(playing)stars.sort((a,b)=>b.z-a.z).forEach((s,i)=>star(s.p,s.z,i));
-
   if(playing&&!rush&&!quiet&&(obstacle.z>=4||altitude>=.57))hazard();
   if(swell>=0)wave();
   boat();
@@ -1586,8 +1511,123 @@ function frame(now){
   bubbles();sprayFX();if(playing&&rush)rushFX();
   for(let {a,b,t,i} of sparks)diamond(a+sin(i*2.4)*t*120,b+cos(i*2.4)*t*110-t*58,9*(1-t/.8))
  }
+ if(dirty)publish();
  ambience();
  requestAnimationFrame(frame)
 }
-mode('quiet');requestAnimationFrame(frame)
+// React owns the interface. The simulation only publishes changed display values.
+const h=React.createElement;
+const modes=[
+ ['quiet','Quiet Cove','Start drifting','Open water · No time limit'],
+ ['rush','Bay Rush','Start run','Three lanes · Three lives'],
+ ['relax','Free Sail','Set sail','Three channels · Collect stars']
+];
+const presets={'Gentle':{water:76,engine:24,fx:52},'Water only':{water:78,engine:0,fx:0}};
+const controls={water:'Water',engine:'Engine',fx:'Game effects'};
+let modeId='quiet';
+try{
+ const saved=localStorage.getItem('bay-mode');
+ if(modes.some(([id])=>id===saved))modeId=saved
+}catch{}
+function choose(id){
+ modeId=id;quiet=id==='quiet';rush=id==='rush'
+}
+choose(modeId);
+function playMode(){
+ try{localStorage.setItem('bay-mode',modeId)}catch{}
+ if(soundChoice==='on')enableAudio();
+ start(true)
+}
+function restart(){modal.close();start(true)}
+function resume(){if(finished)restart();else modal.close()}
+function home(){modal.close();start(false)}
+function adjust(patch){
+ Object.assign(levels,patch);mix();remember()
+}
+function update(fn){
+ return ()=>{fn();publish()}
+}
+function button(id,title,fn,props={}){
+ return h('button',{id,type:'button',onClick:update(fn),...props},title)
+}
+function icon(id,title,d,fn){
+ return button(id,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},h('path',{d})),fn,
+  {'aria-label':title,title})
+}
+function Header({state:s}){
+ const active=s.playing, race=s.id==='rush';
+ return h('header',null,
+  !active||s.id==='quiet'?h('span',{className:'spacer'}):h('span',{id:'score'},s.score),
+  active&&race&&h('span',{id:'life','aria-label':s.lives+' lives'},s.life),
+  active&&s.id==='relax'&&h('span',{id:'speed'},s.speed),
+  !active&&icon('tune','Sound mixer','M5 3v5m0 5v8m7-18v10m0 5v3m7-18v3m0 5v10M5 8a2.5 2.5 0 1 0 .01 0M12 13a2.5 2.5 0 1 0 .01 0M19 6a2.5 2.5 0 1 0 .01 0',openMixer),
+  !active&&icon('light',s.night?'Switch to daylight':'Switch to moonlight',s.night?
+   'M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1':'M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z',toggleLight),
+  icon('sound',s.on?'Mute sound':'Enable sound','M3 9H7L12 5V19L7 15H3Z'+(s.on?'M16 9Q19 12 16 15M19 5Q26 12 19 19':'M17 10l5 5m0-5-5 5'),toggleSound),
+  active?icon('pause','Pause','M8 6V18M16 6V18',info):icon('help','How to play','M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3',info))
+}
+function Home({state:s}){
+ const [id,,action,description]=modes.find(m=>m[0]===s.id);
+ const caption=id==='rush'&&record?'Best run · '+record+' pts / '+recordM+' m':
+  id==='relax'&&best?'Best voyage · '+best+' stars':description;
+ return h('main',null,
+  h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay')),h('p',{id:'record'},caption)),
+  h('div',{id:'modes',role:'group','aria-label':'Game mode'},modes.map(([key,name])=>
+   button(key,name,()=>choose(key),{key,'aria-pressed':key===id}))),
+  button('play',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
+   h('path',{fill:'currentColor',d:'M6 4L20 12L6 20Z'})),action),playMode),
+  h('footer',{id:'brand'},h('svg',{viewBox:'0 0 42 22','aria-hidden':true},
+   h('path',{d:'M2 18 12 4l9 13 9-13 10 14M10 18l5-7m12 0 5 7M16 6l5-4 5 4'})),'Maara Studios'))
+}
+function HUD({state:s}){
+ return h('main',null,
+  s.id==='rush'&&button('ability',s.ability,()=>moveRun('down')),
+  s.id!=='quiet'&&h('div',{id:'route'},h('span',null,s.route),
+   s.id==='relax'&&h('progress',{value:s.progress,max:126,'aria-label':'Voyage progress'})),
+  h('div',{id:'tip','aria-live':'polite'},s.tip))
+}
+function PausePanel({state:s}){
+ return h(React.Fragment,null,
+  h('h2',{id:'panelTitle'},s.heading),h('p',null,s.message),
+  button('resume',s.resume,resume),
+  s.playing&&!s.finished&&button('restart','Restart',restart),
+  button('pauseMix','Sound mixer',openMixer),
+  s.playing&&button('home','Return to bay',home))
+}
+function Mixer({state:s}){
+ return h(React.Fragment,null,h('h2',{id:'mixTitle'},'Sound mixer'),
+  h('p',{id:'mixhelp'},s.error||(!s.on?'Sound is muted.':'Adjust the mix as you listen.')),
+  h('div',{className:'presets'},Object.entries(presets).map(([name,values])=>
+   button(name==='Gentle'?'gentle':'seaonly',name,()=>adjust(values),
+    {key:name,'aria-pressed':Object.keys(values).every(k=>s[k]===values[k])}))),
+  Object.entries(controls).map(([key,title])=>h('label',{key},title,
+   h('output',null,s[key]+'%'),h('input',{type:'range',min:0,max:100,value:s[key],
+    'aria-label':title,onChange:e=>{adjust({[key]:Number(e.target.value)});publish()}}))),
+  h('div',{className:'presets'},button('mixmute',s.on?'Mute all':'Enable sound',toggleSound),
+   button('listen','Test chime',()=>{if(!s.on)toggleSound();else cue('shield')},{disabled:!s.fx})),
+  button('done','Done',()=>mixer.close()))
+}
+function snapshot(){
+ return {...display,...levels,id:modeId,on:soundChoice==='on',playing,night,lives,finished}
+}
+let current=snapshot(),listener;
+function subscribe(fn){listener=fn;return ()=>{listener=null}}
+function getState(){return current}
+function publish(){
+ current=snapshot();dirty=false;listener?.()
+}
+// Avoid reconciling the settings and pause dialogs on each score tick.
+const sameFields=keys=>(prev,next)=>keys.every(k=>prev.state[k]===next.state[k]);
+const Settings=React.memo(Mixer,sameFields(['water','engine','fx','on','error']));
+const Pause=React.memo(PausePanel,sameFields(['playing','finished','heading','message','resume']));
+function App(){
+ const state=React.useSyncExternalStore(subscribe,getState);
+ return h(React.Fragment,null,h(Header,{state}),h(state.playing?HUD:Home,{state}),
+  ReactDOM.createPortal(h(Pause,{state}),modal),
+  ReactDOM.createPortal(h(Settings,{state}),mixer))
+}
+const root=ReactDOM.createRoot($('#ui'));
+ReactDOM.flushSync(()=>root.render(h(App)));
+requestAnimationFrame(frame)
+
 </script></html>
