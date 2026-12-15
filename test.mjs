@@ -1,0 +1,64 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import worker from './dist/server/index.js';
+const db=new DatabaseSync(':memory:');
+db.exec(readFileSync('drizzle/0000_board.sql','utf8'));
+const DB={prepare(sql){
+ const stmt=db.prepare(sql);
+ let values=[];
+ return {bind(...args){values=args;return this},first:()=>stmt.get(...values),all:()=>({results:stmt.all(...values)})}
+}};
+const origin='https://test.invalid';
+let checks=0;
+async function call(path,body,status=200,user='a',from=origin){
+ const headers={origin:from,'content-type':'application/json'};
+ if(user)headers['oai-authenticated-user-id']=user;
+ const response=await worker.fetch(new Request(origin+'/api/'+path,{method:body?'POST':'GET',headers,body:body&&JSON.stringify(body)}),{DB});
+ const value=await response.json();
+ assert.equal(response.status,status,JSON.stringify({path,value,expected:status,actual:response.status}));checks++;
+ return value
+}
+const start=(name,user,status=200)=>call('start',{name},status,user);
+const age=(ms=20000)=>db.prepare('UPDATE runs SET started=started-?').run(ms);
+const run=(id,ticks=0,moves=[])=>({id,ticks,moves});
+await call('board',null,401,'');
+await call('start',{name:'Nila'},403,'a','https://elsewhere.invalid');
+for(const name of ['',{},'Guest','gUeSt','a'.repeat(21),'!','<>','a\u202eb','x'.repeat(300)])await start(name,'a',400);
+const {id}=await start('Nila','a');
+await start('Nila','a',429);
+await call('finish',run(id,170),409,'b');
+await call('finish',run(id,170),409);
+age();
+for(const data of [{...run(id,170),score:500},run(id,0),run(id,1.5),run(id,54001),run(id,170,[[1,2]]),run(id,170,[[2,1],[1,1]]),run(id,170,Array(21).fill([1,1]))])await call('finish',data,400);
+const base=run(id,175);
+assert.deepEqual(await call('finish',base),{rank:1,best:84});
+await call('finish',base,409);
+await start('NILA','b',409);
+const tie=await start('Arun','b');age();
+await call('finish',run(tie.id,base.ticks),200,'b');
+const high=await start('కిరణ్','c');age();
+const top=await call('finish',run(high.id,317,[[0,-1]]),200,'c');
+assert(top.best>84);
+const {rows}=await call('board');
+assert.deepEqual(rows.map(r=>r.rank),[1,2,2]);
+assert.deepEqual(rows.map(r=>r.name),['కిరణ్','Arun','Nila']);
+assert.deepEqual(Object.keys(rows[0]),['name','best','rank']);
+const lower=await start('కిరణ్','c');age();
+assert.deepEqual(await call('finish',run(lower.id,base.ticks),200,'c'),top);
+const expired=await start('Nila','a');age(1900000);
+await call('finish',run(expired.id,base.ticks),409);
+const invalid=await start('Nila','a');age();
+await call('finish',run(invalid.id,base.ticks+1),422);
+assert.deepEqual((await call('board')).rows,rows);
+console.log('Ordering and ties passed');
+for(const nickname of ['Two','Three','Four','Five','Six']){
+ const item=await start(nickname,'a');age();
+ await call('finish',run(item.id,317,[[110,'down']]),nickname==='Six'?409:200)
+}
+const race=await start('Nila','a');age();
+const concurrent=await Promise.allSettled([0,1].map(()=>call('finish',run(race.id,175))));
+assert.equal(concurrent.filter(r=>r.status==='fulfilled').length,1);
+assert(concurrent.find(r=>r.status==='rejected').reason.message.includes('"actual":409'));
+assert.equal((await call('board')).rows.length,7);
+console.log(checks,'successful checks. Profile cap, shield replay and concurrent duplicate checks passed');
