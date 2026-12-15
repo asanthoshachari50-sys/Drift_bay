@@ -6,6 +6,12 @@ Choose Play Bay Rush for an endless three-lane course. Swipe left or right to ch
 
 Follow the stars around rocks. Each eight stars without a hit raises the multiplier up to ×5. Magnets attract stars for seven seconds. Each run has one life. The first unshielded collision ends it.
 
+### Shark Inlet
+
+Look for foam rings and listen for the splash. Follow the star path to dodge a shark, or time a jump to pass over it near the top of your arc for 200 points. Rocks still require a lane change. Yellow chevrons mark paired bends. Two arrows mean two swipes. Center the boat in the open lane at a bend for 75 points.
+
+The course gets faster after the opening stretch. Shark encounters and bends have extra space for landing and changing lanes. The server replays the same seeded course at 60 simulation steps per second.
+
 ### Player profiles
 
 Select Play Bay Rush, enter a nickname and select Play, or choose Play as guest. No saved player shortcuts appear. Open the separate trophy button to view standings. Higher personal bests rank first; tied scores share a rank. Guest points are displayed for the current run only, never written to storage or submitted. Legacy guest score keys are removed on load. Named local profile data remains on the device; only server-verified scores enter the global leaderboard.
