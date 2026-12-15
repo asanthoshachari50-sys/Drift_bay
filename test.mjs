@@ -169,7 +169,7 @@ const draw=Function('paint','range','d','assert',`
  function screenPoint(u,y,z){return [u/(4+z),y/(4+z)]}
  function poly(c,...pts){assert(pts.every(Number.isFinite));count++}
  ${source.slice(source.indexOf('function course(){'),source.indexOf('function glowLights'))}
- course();assert(count>270);
+ course();assert(count>(d>7?100:270));
 `);
 for(const gl of [true,false])for(const width of [.78,1.35,4.5])for(const depth of [.2,3,9])draw(gl,width,depth,assert);
 console.log('18 shark and turn geometry checks passed');

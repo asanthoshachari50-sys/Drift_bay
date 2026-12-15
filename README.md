@@ -10,7 +10,7 @@ Follow the stars around rocks. Each eight stars without a hit raises the multipl
 
 Look for foam rings and listen for the splash. Follow the star path to dodge a shark, or time a jump to pass over it near the top of your arc for 200 points. Rocks still require a lane change. Yellow chevrons mark paired bends. Two arrows mean two swipes. Center the boat in the open lane at a bend for 75 points.
 
-The course gets faster after the opening stretch. Shark encounters and bends have extra space for landing and changing lanes. The server replays the same seeded course at 60 simulation steps per second.
+The course gets faster after the opening stretch. At 420 m, steering hints become less specific; at 840 m, early hints disappear. Wild Waters, Tempest and Extreme labels mark escalating challenge. Visual S-bends, peripheral storm rain and speed streaks intensify the experience without altering verified scoring physics. Distant sharks use fin-and-wake silhouettes to reduce rendering work, with full 3D meshes nearby. Reduced-motion disables the additional effects. Shark encounters and bends have extra space for landing and changing lanes. The server replays the same seeded course at 60 simulation steps per second.
 
 ### Player profiles
 
