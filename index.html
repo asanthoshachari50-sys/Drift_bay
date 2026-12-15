@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Drift Bay</title>
+<title>Drift Bay · Bay Rush</title>
+<meta name="description" content="One life on the open water. Pilot a tugboat past rocks and breaking waves, chase stars and beat your personal best in Bay Rush.">
+<meta name="theme-color" content="#103e58">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#103e58;font:600 16px system-ui,sans-serif;background:#9fe5fb;user-select:none;overflow:hidden}
 canvas,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}main,header{pointer-events:none;text-align:center}
@@ -121,10 +123,31 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb54a;outline-offse
 #play{left:0;right:0;margin:auto;width:min(286px,80vw);bottom:max(9vh,calc(env(safe-area-inset-bottom) + 35px));letter-spacing:.01em}
 @media(max-height:610px){#play{width:min(225px,68vw);bottom:max(32px,8vh);height:44px}}
 @media(max-height:395px){#play{height:39px;font-size:16px;bottom:28px}#brand{bottom:5px}}
+
+#pilot{margin-right:auto;min-width:0;gap:7px;padding:0 15px;background:#062d45df;color:white;border:1px solid #ffffff60;font-size:14px}
+#pilot span,.pilotRow strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#pilot svg{flex:none;width:19px;color:#ffcf76}
+#players{padding:24px;width:min(394px,94vw)}
+#players p{font-size:14px;margin:8px 0}
+#players input{user-select:text;border:1px solid #80aebf;background:#fff;color:#103e58;font:inherit;min-width:0;flex:1;border-radius:15px;padding:0 12px}
+#players form{display:flex;gap:8px;margin:16px 0 8px}
+#players form button{margin:0;width:auto;padding:0 18px}
+.pilotRow{justify-content:space-between;gap:6px;padding:0 14px;background:#dcf0f3;font-size:14px;border-radius:15px;box-shadow:none}
+.pilotRow span{flex:none;font-weight:500}
+.pilotRow[aria-pressed=true]{background:#123f59;color:white;border:1px solid #84c9d6}
+#recent{font-size:13px;line-height:1.65;margin:10px auto}
+#players small{display:block;font-weight:500;opacity:.85}
+#players .list{max-height:26vh;overflow:auto}
+#players .close{height:36px;background:none;color:inherit;border:none;box-shadow:none;font-size:14px}
+#title #record{display:inline-block;background:#092f47c9;padding:7px 15px;border-radius:22px;letter-spacing:.015em}
+#life{padding:4px 10px}
+@media(max-width:440px){header{gap:5px}header button{min-width:38px;height:40px}#pilot{padding:0 9px}#score{font-size:14px;padding:9px}#life{padding:6px}}
+@media(max-height:500px){#title #record{display:none}#pilot{max-width:24vw}#players .list{max-height:35vh}}
 </style>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
 <div id="ui"></div>
 <dialog aria-labelledby="panelTitle"></dialog>
+<dialog id="players" aria-labelledby="playersTitle"></dialog>
 <dialog id="mixer" aria-labelledby="mixTitle"></dialog>
 <script src="./react-18.3.1.js"></script>
 <script>
@@ -696,20 +719,79 @@ function openMixer(){
  mixer.showModal();if(soundChoice==='on')enableAudio()
 }
 // The rest of the game shares the hull, animation, audio and renderers.
-let lane=0,rows=[],tokens=[],lives,guard,cooldown,invuln,streak,multiplier,
-    nextRow,rowIndex,safeLane,feedback,feedbackUntil,record=0,recordM=0,magnet,runScore,swipe;
+let lane=0,rows=[],tokens=[],lives,guard,cooldown,streak,multiplier,
+    nextRow,rowIndex,safeLane,feedback,feedbackUntil,magnet,runScore,swipe;
 const spacing=.81;
-try{record=+localStorage.getItem('bay-rush-record')||0;recordM=+localStorage.getItem('bay-rush-distance')||0}catch{}
+// Local profiles are for shared-device play. Keep each player's runs in a separate key.
+const players=$('#players'),prefix='bay-one-v1:',guest='Guest';
+let persistent=true;
+function readLocal(key,fallback){
+ try{return JSON.parse(localStorage.getItem(prefix+key))??fallback}
+ catch{persistent=false;return fallback}
+}
+function saveLocal(key,value){
+ try{localStorage.setItem(prefix+key,JSON.stringify(value))}
+ catch{persistent=false}
+}
+const roster=readLocal('players',[]);
+const names=new Set([guest,...(Array.isArray(roster)?roster:[]).filter(n=>typeof n==='string'&&n.length<=20&&n.trim())]);
+let pilot=readLocal('selected',guest);
+if(!names.has(pilot))pilot=guest;
+const scores=new Map();
+function stats(name){
+ if(!scores.has(name)){
+  const data=readLocal('stats:'+name,{});
+  const number=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+  scores.set(name,{best:number(data.best),meters:number(data.meters),count:number(data.count),
+   recent:Array.isArray(data.recent)?data.recent.slice(0,5).map(number):[]})
+ }
+ return scores.get(name)
+}
+function choose(name){
+ pilot=name;
+ names.add(name);
+ saveLocal('players',[...names]);saveLocal('selected',name);
+ players.close();publish()
+}
+function finishScore(total,meters){
+ const data=stats(pilot),high=total>data.best;
+ data.best=Math.max(data.best,total);data.meters=Math.max(data.meters,meters);data.count++;
+ data.recent=[total,...data.recent].slice(0,5);
+ saveLocal('stats:'+pilot,data);
+ return high
+}
+function PlayerList(){
+ const [error,setError]=React.useState('');
+ const data=stats(pilot);
+ function add(e){
+  e.preventDefault();
+  const name=e.target.elements.nickname.value.normalize('NFC').trim().replace(/\s+/g,' ');
+  if(!name||name.length>20)return setError('Enter a name of 1–20 characters.');
+  if([...names].some(n=>n.toLowerCase()===name.toLowerCase()))return setError('That player already exists. Select them above.');
+  choose(name)
+ }
+ return h(React.Fragment,null,
+  h('h2',{id:'playersTitle'},'Choose your captain'),
+  h('p',null,persistent?'Scores stay in this browser. Anyone using it can switch players.':'Storage unavailable. Scores last until you reload.'),
+  h('div',{className:'list'},[pilot,...[...names].filter(n=>n!==pilot)].map(n=>
+   h('button',{key:n,type:'button',className:'pilotRow','aria-pressed':n===pilot,onClick:()=>choose(n)},
+    h('strong',null,n),h('span',null,'★ '+stats(n).best.toLocaleString()+' · '+stats(n).meters+' m')))),
+  data.count>0&&h('div',{id:'recent'},data.count+(data.count===1?' run':' runs'),h('small',null,'Latest scores · '+data.recent.join(' / '))),
+  h('form',{onSubmit:add},h('input',{name:'nickname',maxLength:20,placeholder:'New player name','aria-label':'New player name',autoComplete:'off'}),
+   h('button',{type:'submit'},'Add player')),
+  error&&h('small',{role:'alert'},error),
+  h('button',{className:'close',onClick:()=>players.close()},'Done'))
+}
 function resetRun(){
  clean=true;clears=perfect=0;lastJump=-5;
- lane=0;rows=[];tokens=[];lives=3;guard=cooldown=invuln=streak=magnet=runScore=0;
+ lane=0;rows=[];tokens=[];lives=1;guard=cooldown=streak=magnet=runScore=0;
  multiplier=1;nextRow=11;rowIndex=0;safeLane=0;feedback='';feedbackUntil=0;swipe=null;
  if(playing){
   speed=2.32;swell=1e7;
   for(let i=1;i<=3;i++)tokens.push({p:0,at:i*1.3,kind:'star'});
   while(nextRow<39)addRow()
  }
- Object.assign(display,{chain:0,route:places[0]+' · 0 m',life:'♥♥♥',ability:'↓ Shield',
+ Object.assign(display,{chain:0,route:places[0]+' · 0 m',life:'♥',ability:'↓ Shield',
   score:'★ 0',tip:playing?'Follow the stars':''});
 }
 let clean=true,clears=0,perfect=0,lastJump=-5;
@@ -794,7 +876,7 @@ function openPanel(){
 }
 function runStep(dt){
  age+=dt;slow=max(0,slow-dt);guard=max(0,guard-dt);cooldown=max(0,cooldown-dt);
- invuln=max(0,invuln-dt);magnet=max(0,magnet-dt);
+ magnet=max(0,magnet-dt);
  speed+=((slow?1.1:min(5.1,2.36+distance*.016)+(boostTime?.42:0))-speed)*(1-Math.exp(-5*dt));
  distance+=dt*1.54*speed;
  // Critically damped lane changes retain momentum on a quick reversal.
@@ -831,9 +913,9 @@ function runStep(dt){
   r.passed=true;
   const hit=r.jump?altitude<(r.breaker?.68:.42):r.blocked.some(i=>abs(x-i*spacing)<.406);
   if(hit)clean=false;
-  if(hit&&!guard&&!invuln){
-   lives--;invuln=1.32;slow=.53;streak=0;multiplier=1;bump();spray(true);
-   flash(r.jump?'Jump earlier':'Dodge the rocks',.76)
+  if(hit&&!guard){
+   lives=0;bump();spray(true);
+   display.cause=r.jump?(r.breaker?'Breaking wave':'Barrier'):'Rock collision'
   }else if(!hit&&!r.jump&&r.blocked.some(k=>abs(x-k*spacing)<.66)){
    cue('near',Math.sign(r.blocked[0]*spacing-x)*.68);runScore+=25;flash('Close pass  +25',.68)
   }else if(hit&&guard){flash('Shield save!',.63);note(3)}
@@ -861,15 +943,16 @@ function runStep(dt){
  label('tip',hint||(feedbackUntil>age?feedback:intro));
  let meters=Math.floor(distance*5),total=runScore+meters;
  label('score','★ '+total+'  ×'+multiplier);
- label('life','♥'.repeat(lives)+'♡'.repeat(3-lives));
+ label('life',lives?'♥':'♡');
  label('route',places[stage]+'  ·  '+meters+' m');
  label('ability',(magnet?'Magnet '+Math.ceil(magnet)+'s  ·  ':'')+(guard?'Protected '+Math.ceil(guard)+'s':cooldown?'Shield '+Math.ceil(cooldown)+'s':'↓ Shield'));
  if(!lives){
   finished=true;cue("finish");keys={};swipe=null;
-  const high=total>record;record=max(record,total);recordM=max(recordM,meters);
-  try{localStorage.setItem('bay-rush-record',record);localStorage.setItem('bay-rush-distance',recordM)}catch{}
-  display.heading=high?'New high score!':'Run complete';
-  display.message=total+' points · '+meters+' m · Best '+record+' pts. You made '+perfect+' perfect '+(perfect===1?'jump':'jumps')+' and cleared '+clears+' '+(clears===1?'channel':'channels')+' without a hit.';
+  const high=finishScore(total,meters);
+  display.heading=high?'New personal best!':'Run complete';
+  display.message=pilot+' · '+total.toLocaleString()+' pts · '+meters+' m\n'+display.cause+' · Best '+stats(pilot).best.toLocaleString()+' pts'+
+   (perfect||clears?'\nPerfect jumps '+perfect+' · Clean channels '+clears:'')+
+   (persistent?'':'\nScores are only available this session.');
   display.resume='Run again';openPanel()
  }
 }
@@ -973,7 +1056,7 @@ function rushFX(){
   let [a,b]=screenPoint(x*range,.53+altitude*.72,0),r=min(H*.143,W*.157);
   ctx.save();ctx.lineWidth=3;ctx.strokeStyle='#adffff';ctx.fillStyle='#52f6ff33';ctx.beginPath();ctx.arc(a,b,r,0,PI*2);ctx.fill();ctx.stroke();ctx.restore()
  }
- if(invuln>1&&!reduced){ctx.fillStyle='#ff563623';ctx.fillRect(0,0,W,H)}
+
 }
 function start(active){
  resetSurf();playing=active;finished=false;stage=0;resize();speed=1;slow=0;x=aim=age=distance=points=0;keys={};sparks=[];
@@ -983,11 +1066,11 @@ function info(){
  swipe=null;
  keys={};
  display.heading=playing?'Taking a breather':'How to play';
- display.message='Swipe sideways to dodge rocks. Follow the stars and swipe up to jump barriers and waves. Swipe down for a shield. On desktop use arrows or WASD. Time your jump to peak over the obstacle for 150 points. Finish a channel without a hit for 250 more.';
+ display.message='One life. An unshielded hit ends your run. Swipe sideways to dodge rocks. Follow the stars and swipe up to jump barriers and waves. Swipe down for a shield. On desktop use arrows or WASD. Time your jump to peak over the obstacle for 150 points. Finish a channel without a hit for 250 more.';
  display.resume=playing?'Keep sailing':'Got it';openPanel()
 }
 onkeydown=e=>{
- if(modal.open||mixer.open||e.target?.closest?.('button')&&e.key===' ')return;
+ if(players.open||modal.open||mixer.open||e.target?.closest?.('button')&&e.key===' ')return;
  if(['Escape','p',' '].includes(e.key)&&playing&&!e.repeat){e.preventDefault();info()}
  else if(playing){
   const cmd={a:-1,arrowleft:-1,d:1,arrowright:1,w:'up',arrowup:'up',s:'down',arrowdown:'down'}[e.key.toLowerCase()];
@@ -1504,8 +1587,10 @@ function icon(id,title,d,fn){
 function Header({state:s}){
  const active=s.playing;
  return h('header',null,
-  !active?h('span',{className:'spacer'}):h('span',{id:'score'},s.score),
-  active&&h('span',{id:'life','aria-label':s.lives+' lives'},s.life),
+  !active?button('pilot',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
+   h('circle',{cx:12,cy:7,r:4}),h('path',{d:'M4 21v-2a8 6 0 0 1 16 0v2'})),h('span',null,pilot)),
+   ()=>players.showModal(),{'aria-label':'Switch player, '+pilot,title:'Switch player'}):h('span',{id:'score'},s.score),
+  active&&h('span',{id:'life','aria-label':s.lives?'1 life':'Run ended'},s.life),
   !active&&icon('tune','Sound mixer','M5 3v5m0 5v8m7-18v10m0 5v3m7-18v3m0 5v10M5 8a2.5 2.5 0 1 0 .01 0M12 13a2.5 2.5 0 1 0 .01 0M19 6a2.5 2.5 0 1 0 .01 0',openMixer),
   !active&&icon('light',s.night?'Switch to daylight':'Switch to moonlight',s.night?
    'M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1':'M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z',toggleLight),
@@ -1513,7 +1598,7 @@ function Header({state:s}){
   active?icon('pause','Pause','M8 6V18M16 6V18',info):icon('help','How to play','M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3',info))
 }
 function Home({state:s}){
- const caption=record?'Best '+record.toLocaleString()+' pts · '+recordM+' m':'Three lives · Endless water';
+ const data=stats(pilot),caption='One life · '+(data.count?'Best '+data.best.toLocaleString()+' pts · '+data.meters+' m':'Endless water');
  return h('main',null,
   h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay')),h('p',{id:'record'},caption)),
   button('play',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
@@ -1532,10 +1617,10 @@ function HUD({state:s}){
 }
 function PausePanel({state:s}){
  return h(React.Fragment,null,
-  h('h2',{id:'panelTitle'},s.heading),h('p',null,s.message),
+  h('h2',{id:'panelTitle'},s.heading),h('p',{style:{whiteSpace:'pre-line',overflowWrap:'anywhere'}},s.message),
   button('resume',s.resume,resume),
   s.playing&&!s.finished&&button('restart','Restart',restart),
-  button('pauseMix','Sound mixer',openMixer),
+  !s.finished&&button('pauseMix','Sound mixer',openMixer),
   s.playing&&button('home','Return to bay',home))
 }
 function Mixer({state:s}){
@@ -1567,9 +1652,12 @@ const Pause=React.memo(PausePanel,sameFields(['playing','finished','heading','me
 function App(){
  const state=React.useSyncExternalStore(subscribe,getState);
  return h(React.Fragment,null,h(Header,{state}),h(state.playing?HUD:Home,{state}),
+  !state.playing&&ReactDOM.createPortal(h(PlayerList,{key:pilot+pickerVisit}),players),
   ReactDOM.createPortal(h(Pause,{state}),modal),
   ReactDOM.createPortal(h(Settings,{state}),mixer))
 }
+let pickerVisit=0;
+players.onclose=()=>{pickerVisit++;publish()};
 const root=ReactDOM.createRoot($('#ui'));
 ReactDOM.flushSync(()=>root.render(h(App)));
 requestAnimationFrame(frame)
