@@ -66,8 +66,9 @@ assert.equal(after.filter(r=>r.name==='Nila').length,1);
 assert.equal(after.find(r=>r.name==='Arun').rank,3);
 console.log('Ordering, ties and personal-best improvement passed');
 for(const nickname of ['Two','Three','Four','Five','Six']){
+ if(nickname==='Six'){await start(nickname,'a',409);continue}
  const item=await start(nickname,'a');age();
- await call('finish',run(item.id,317,[[110,'down']]),nickname==='Six'?409:200)
+ await call('finish',run(item.id,317,[[110,'down']]),200)
 }
 const race=await start('Nila','a');age();
 const concurrent=await Promise.allSettled([0,1].map(()=>call('finish',run(race.id,175))));
@@ -75,3 +76,39 @@ assert.equal(concurrent.filter(r=>r.status==='fulfilled').length,1);
 assert(concurrent.find(r=>r.status==='rejected').reason.message.includes('"actual":409'));
 assert.equal((await call('board')).rows.length,7);
 console.log(checks,'successful checks. Profile cap, shield replay and concurrent duplicate checks passed');
+
+// Exercise the deployed adapter with independent browser cookies against in-memory SQLite.
+const {handler}=await import('./lib/vercel-adapter.mjs');
+const nativeFetch=globalThis.fetch, oldBoard=process.env.BAY_BOARD;
+delete process.env.BAY_BOARD;
+globalThis.fetch=async(url,options)=>{
+ const request=new Request(url,options);
+ assert.equal(request.headers.get('cookie'),null);
+ assert.equal(request.headers.get('oai-authenticated-user-id'),null);
+ return worker.fetch(request,{DB})
+};
+async function client(action,body,cookie='',expected=200){
+ const req={method:body?'POST':'GET',body,headers:{cookie,host:'driftbay.vercel.app',origin:'https://driftbay.vercel.app','content-type':'application/json'}};
+ const res={setHeader(k,v){if(k==='Set-Cookie')this.cookie=v.split(';')[0]},status(code){this.code=code;return this},json(data){this.data=data}};
+ await handler(req,res,action);
+ assert.equal(res.code,expected);return res
+}
+try{
+ const one=await client('start',{name:'North'});
+ const two=await client('start',{name:'South'});
+ assert(one.cookie&&two.cookie&&one.cookie!==two.cookie);
+ age();
+ await client('finish',run(one.data.id,175),two.cookie,409);
+ await client('finish',run(one.data.id,175),one.cookie);
+ await client('finish',run(two.data.id,317,[[0,-1]]),two.cookie);
+ const publicBoard=await client('board');
+ assert(!publicBoard.cookie);
+ const byName=n=>publicBoard.data.rows.find(r=>r.name===n);
+ assert(byName('North').rank>byName('South').rank);
+ assert(!byName('Guest'));
+ await client('start',{name:'North'},two.cookie,409);
+ console.log('Two independent browsers and public standings passed')
+}finally{
+ globalThis.fetch=nativeFetch;
+ if(oldBoard)process.env.BAY_BOARD=oldBoard
+}
