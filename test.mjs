@@ -55,7 +55,16 @@ await call('finish',run(expired.id,base.ticks),409);
 const invalid=await start('Nila','a');age();
 await call('finish',run(invalid.id,base.ticks+1),422);
 assert.deepEqual((await call('board')).rows,rows);
-console.log('Ordering and ties passed');
+// A returning player improves their record and immediately moves up the public board.
+const improvement=await start('Nila','a');age();
+const improved=await call('finish',run(improvement.id,317,[[0,-1]]));
+assert(improved.best>84);
+const after=(await call('board',null,200,'')).rows;
+assert.equal(after.find(r=>r.name==='Nila').best,improved.best);
+assert.equal(after.find(r=>r.name==='Nila').rank,1);
+assert.equal(after.filter(r=>r.name==='Nila').length,1);
+assert.equal(after.find(r=>r.name==='Arun').rank,3);
+console.log('Ordering, ties and personal-best improvement passed');
 for(const nickname of ['Two','Three','Four','Five','Six']){
  const item=await start(nickname,'a');age();
  await call('finish',run(item.id,317,[[110,'down']]),nickname==='Six'?409:200)

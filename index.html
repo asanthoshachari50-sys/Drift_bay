@@ -155,6 +155,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb54a;outline-offse
 .switchers button{width:auto;flex:none;padding:0 14px;box-shadow:none;background:#d9f2f4;font-size:14px;height:36px}
 .switchers button[aria-pressed=true]{color:white;background:#123f59;border:1px solid #84c9d6}
 #players small{line-height:1.5}
+#finishedBoard{background:#d9f2f4}button:disabled{opacity:.55;cursor:wait}
 #players .guestPlay{background:#d9f2f4;margin:8px 0 5px;height:42px}
 #players .boardHeading{margin:18px 0 3px;font-size:20px}
 #players .close{margin-top:3px}
@@ -786,7 +787,7 @@ function choose(name){
  pilot=name;
  names.add(name);
  if(name!==guest)saveLocal('players',[...names].filter(n=>n!==guest));
- players.close();publish()
+ publish()
 }
 function finishScore(total,meters){
  if(pilot===guest)return false;
@@ -797,7 +798,7 @@ function finishScore(total,meters){
  return high
 }
 const shared=document.documentElement.hasAttribute('data-ranked');
-let tickNo=0,elapsed=0,courseSeed=1,attempt=null,launching=false,notice='',board=[],boardStatus='',revision=0;
+let tickNo=0,elapsed=0,courseSeed=1,attempt=null,launching=false,submitting=false,notice='',board=[],boardStatus='',revision=0;
 function courseRandom(){
  courseSeed=(Math.imul(courseSeed,1664525)+1013904223)>>>0;
  return courseSeed/4294967296
@@ -818,7 +819,7 @@ function localRanks(){
  })
 }
 async function api(path,data){
- const response=await fetch('/api/'+path,{method:data?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(5000),
+ const response=await fetch('/api/'+path,{method:data?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(12000),
   headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
  if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Board unavailable');
  const result=await response.json();
@@ -839,7 +840,7 @@ async function refreshBoard(){
 let boardTimer,pickerMode='play';
 function openPlayers(mode='board'){
  if(players.open||launching)return;
- pickerMode=mode;players.showModal();publish();
+ pickerMode=mode;if(mode==='play')notice='';players.showModal();publish();
  if(mode==='board'){
   refreshBoard();
   if(shared){clearInterval(boardTimer);boardTimer=setInterval(()=>{if(players.open)refreshBoard()},15000)}
@@ -850,28 +851,34 @@ function playSelected(name){
  choose(name);if(soundChoice==='on')enableAudio();launch()
 }
 async function launch(){
- if(launching)return;
+ if(launching||submitting)return;
  launching=true;notice=pilot===guest?'Guest run · Score not saved':'';attempt=null;publish();
  if(shared&&pilot!==guest){
   try{
    const result=await api('start',{name:pilot});
    attempt={id:result.id,moves:[]};courseSeed=result.seed
-  }catch(e){notice='Unranked run · '+(e.name==='Error'?e.message:'Board unavailable')}
+  }catch(e){
+   launching=false;notice='Cannot start ranked play · '+(e.name==='Error'?e.message:'Leaderboard unavailable')+'. Try again or play as guest.';publish();return
+  }
  }
  if(!attempt)courseSeed=Math.floor(Math.random()*4294967296);
- launching=false;tickNo=0;elapsed=0;modal.close();start(true);
+ launching=false;tickNo=0;elapsed=0;if(players.open)players.close();modal.close();start(true);
  if(document.hidden)info()
 }
 async function submitRun(){
  const run=attempt;
- if(pilot===guest||!run)return;
- notice='Checking your run…';
+ if(pilot===guest||!run||submitting)return;
+ submitting=true;notice='Saving your score to the leaderboard…';publish();
  try{
   const result=await api('finish',{...run,ticks:tickNo});
-  if(run===attempt)notice='Rank #'+result.rank+' · Best '+result.best.toLocaleString()+' pts';
-  if(players.open)refreshBoard()
- }catch(e){if(run===attempt)notice='Not ranked · '+(e.name==='Error'?e.message:'Board unavailable')}
- publish()
+  notice='Score verified · Rank #'+result.rank+' · Best '+result.best.toLocaleString()+' pts';
+  // Fetch the authoritative board even if the player has not opened it yet.
+  await refreshBoard();
+ }catch(e){
+  notice='Score could not be confirmed · '+(e.name==='Error'?e.message:'Leaderboard unavailable')+'. Check the leaderboard before playing again.';
+ }finally{
+  attempt=null;submitting=false;publish()
+ }
 }
 function PlayerList(){
  const [error,setError]=React.useState('');
@@ -886,12 +893,13 @@ function PlayerList(){
  if(pickerMode==='play')return h(React.Fragment,null,
   h('h2',{id:'playersTitle'},'Ready to race?'),
   h('p',null,'Enter a name to compete for a place on the leaderboard. Your name and best score will be public.'),
-  h('form',{onSubmit:add},h('input',{name:'nickname',maxLength:20,placeholder:'Your player name','aria-label':'Player name',autoComplete:'off',required:true}),
-   h('button',{type:'submit'},'Play')),
+  h('form',{onSubmit:add},h('input',{name:'nickname',maxLength:20,placeholder:'Your player name','aria-label':'Player name',autoComplete:'off',required:true,disabled:launching}),
+   h('button',{type:'submit',disabled:launching},launching?'Starting…':'Play')),
   error&&h('small',{role:'alert'},error),
-  h('button',{type:'button',className:'guestPlay',onClick:()=>playSelected(guest)},'Play as guest'),
+  notice&&h('small',{role:'alert'},notice),
+  h('button',{type:'button',className:'guestPlay',disabled:launching,onClick:()=>playSelected(guest)},'Play as guest'),
   h('small',null,'Guest scores are not saved or submitted.'),
-  h('button',{className:'close',onClick:()=>players.close()},'Back to bay'));
+  h('button',{className:'close',disabled:launching,onClick:()=>players.close()},'Back to bay'));
  return h(React.Fragment,null,
   h('h2',{id:'playersTitle'},'Leaderboard'),
   h('p',null,shared?'Global · Top 100 personal bests':'Offline edition · This browser only'),
@@ -1695,7 +1703,8 @@ const controls={water:'Water',engine:'Engine',fx:'Game effects'};
 function play(){openPlayers('play')}
 function restart(){launch()}
 function resume(){if(finished)restart();else modal.close()}
-function home(){if(!launching){modal.close();start(false)}}
+function home(){if(!launching&&!submitting){modal.close();start(false)}}
+function viewFinishedBoard(){if(launching||submitting)return;home();openPlayers('board')}
 function adjust(patch){
  Object.assign(levels,patch);mix();remember()
 }
@@ -1742,11 +1751,12 @@ function HUD({state:s}){
 function PausePanel({state:s}){
  return h(React.Fragment,null,
   h('h2',{id:'panelTitle'},s.heading),h('p',{style:{whiteSpace:'pre-line',overflowWrap:'anywhere'}},s.message),
-  s.finished&&s.notice&&h('p',{role:'status',className:'verified'},s.notice),
-  button('resume',s.launching?'Starting…':s.resume,resume,{disabled:s.launching}),
+  s.notice&&h('p',{role:'status',className:'verified'},s.notice),
+  button('resume',s.submitting?'Saving score…':s.launching?'Starting…':s.resume,resume,{disabled:s.launching||s.submitting}),
+  s.finished&&button('finishedBoard','View leaderboard',viewFinishedBoard,{disabled:s.launching||s.submitting}),
   s.playing&&!s.finished&&button('restart','Restart',restart),
   !s.finished&&button('pauseMix','Sound mixer',openMixer),
-  s.playing&&button('home','Return to bay',home))
+  s.playing&&button('home','Return to bay',home,{disabled:s.launching||s.submitting}))
 }
 function Mixer({state:s}){
  return h(React.Fragment,null,h('h2',{id:'mixTitle'},'Sound mixer'),
@@ -1762,7 +1772,7 @@ function Mixer({state:s}){
   button('done','Done',()=>mixer.close()))
 }
 function snapshot(){
- return {...display,...levels,on:soundChoice==='on',playing,night,lives,finished,notice,launching}
+ return {...display,...levels,on:soundChoice==='on',playing,night,lives,finished,notice,launching,submitting}
 }
 let current=snapshot(),listener;
 function subscribe(fn){listener=fn;return ()=>{listener=null}}
@@ -1773,7 +1783,7 @@ function publish(){
 // Avoid reconciling the settings and pause dialogs on each score tick.
 const sameFields=keys=>(prev,next)=>keys.every(k=>prev.state[k]===next.state[k]);
 const Settings=React.memo(Mixer,sameFields(['water','engine','fx','on','error']));
-const Pause=React.memo(PausePanel,sameFields(['playing','finished','heading','message','resume','notice','launching']));
+const Pause=React.memo(PausePanel,sameFields(['playing','finished','heading','message','resume','notice','launching','submitting']));
 function App(){
  const state=React.useSyncExternalStore(subscribe,getState);
  return h(React.Fragment,null,h(Header,{state}),h(state.playing?HUD:Home,{state}),
@@ -1782,6 +1792,7 @@ function App(){
   ReactDOM.createPortal(h(Settings,{state}),mixer))
 }
 let pickerVisit=0;
+players.oncancel=e=>{if(launching)e.preventDefault()};
 players.onclose=()=>{clearInterval(boardTimer);pickerVisit++;publish()};
 const root=ReactDOM.createRoot($('#ui'));
 ReactDOM.flushSync(()=>root.render(h(App)));
