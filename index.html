@@ -768,8 +768,9 @@ try{
 }catch{}
 const roster=readLocal('players',[]);
 const names=new Set([guest,...(Array.isArray(roster)?roster:[]).filter(n=>n&&nickname(n)===n&&n.toLowerCase()!==guest.toLowerCase())]);
-let pilot=readLocal('selected',guest);
-if(!names.has(pilot))pilot=guest;
+// Every new visit starts with an explicit choice, never a previously selected name.
+let pilot=guest;
+try{localStorage.removeItem(prefix+'selected')}catch{}
 const scores=new Map();
 function stats(name){
  if(name===guest)return {best:0,meters:0,count:0,recent:[]};
@@ -784,7 +785,7 @@ function stats(name){
 function choose(name){
  pilot=name;
  names.add(name);
- saveLocal('players',[...names]);saveLocal('selected',name);
+ if(name!==guest)saveLocal('players',[...names].filter(n=>n!==guest));
  players.close();publish()
 }
 function finishScore(total,meters){
@@ -835,11 +836,14 @@ async function refreshBoard(){
  }catch{if(id===revision)boardStatus='Could not refresh. Reopen to retry.'}
  publish()
 }
-let boardTimer;
-function openPlayers(){
+let boardTimer,pickerMode='play';
+function openPlayers(mode='board'){
  if(players.open||launching)return;
- players.showModal();refreshBoard();
- if(shared){clearInterval(boardTimer);boardTimer=setInterval(()=>{if(players.open)refreshBoard()},15000)}
+ pickerMode=mode;players.showModal();publish();
+ if(mode==='board'){
+  refreshBoard();
+  if(shared){clearInterval(boardTimer);boardTimer=setInterval(()=>{if(players.open)refreshBoard()},15000)}
+ }
 }
 function playSelected(name){
  if(launching)return;
@@ -879,16 +883,17 @@ function PlayerList(){
   const existing=[...names].find(n=>n.toLowerCase()===name.toLowerCase());
   playSelected(existing||name)
  }
- return h(React.Fragment,null,
+ if(pickerMode==='play')return h(React.Fragment,null,
   h('h2',{id:'playersTitle'},'Ready to race?'),
   h('p',null,'Enter a name to compete for a place on the leaderboard. Your name and best score will be public.'),
   h('form',{onSubmit:add},h('input',{name:'nickname',maxLength:20,placeholder:'Your player name','aria-label':'Player name',autoComplete:'off',required:true}),
    h('button',{type:'submit'},'Play')),
   error&&h('small',{role:'alert'},error),
-  [...names].some(n=>n!==guest)&&h('div',{className:'switchers'},[...names].filter(n=>n!==guest).map(n=>h('button',{key:n,type:'button',onClick:()=>playSelected(n)},n))),
   h('button',{type:'button',className:'guestPlay',onClick:()=>playSelected(guest)},'Play as guest'),
   h('small',null,'Guest scores are not saved or submitted.'),
-  h('h3',{className:'boardHeading'},'Leaderboard'),
+  h('button',{className:'close',onClick:()=>players.close()},'Back to bay'));
+ return h(React.Fragment,null,
+  h('h2',{id:'playersTitle'},'Leaderboard'),
   h('p',null,shared?'Global · Top 100 personal bests':'Offline edition · This browser only'),
   boardStatus&&h('small',{role:'status'},boardStatus),
   h('div',{className:'list'},rows.length?rows.map(({name,best,rank})=>
@@ -1687,7 +1692,7 @@ function frame(now){
 const h=React.createElement;
 const presets={'Gentle':{water:76,engine:24,fx:52},'Water only':{water:78,engine:0,fx:0}};
 const controls={water:'Water',engine:'Engine',fx:'Game effects'};
-function play(){openPlayers()}
+function play(){openPlayers('play')}
 function restart(){launch()}
 function resume(){if(finished)restart();else modal.close()}
 function home(){if(!launching){modal.close();start(false)}}
@@ -1708,8 +1713,8 @@ function Header({state:s}){
  const active=s.playing;
  return h('header',null,
   !active?button('pilot',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
-   h('path',{d:'M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M8 21h8'})),h('span',null,pilot===guest?'Leaderboard':pilot)),
-   openPlayers,{disabled:launching,'aria-label':'Leaderboard and players, '+pilot,title:'Leaderboard and players'}):h('span',{id:'score'},s.score),
+   h('path',{d:'M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M8 21h8'})),h('span',null,'Leaderboard')),
+   ()=>openPlayers('board'),{disabled:launching,'aria-label':'Leaderboard',title:'Leaderboard'}):h('span',{id:'score'},s.score),
   active&&h('span',{id:'life','aria-label':s.lives?'1 life':'Run ended'},s.life),
   !active&&icon('tune','Sound mixer','M5 3v5m0 5v8m7-18v10m0 5v3m7-18v3m0 5v10M5 8a2.5 2.5 0 1 0 .01 0M12 13a2.5 2.5 0 1 0 .01 0M19 6a2.5 2.5 0 1 0 .01 0',openMixer),
   !active&&icon('light',s.night?'Switch to daylight':'Switch to moonlight',s.night?
@@ -1718,9 +1723,8 @@ function Header({state:s}){
   active?icon('pause','Pause','M8 6V18M16 6V18',info):icon('help','How to play','M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3',info))
 }
 function Home({state:s}){
- const data=stats(pilot),caption=data.count?'Best '+data.best.toLocaleString()+' pts · '+data.meters+' m':null;
  return h('main',null,
-  h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay')),caption&&h('p',{id:'record'},caption)),
+  h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay'))),
   button('play',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
    h('path',{fill:'currentColor',d:'M6 4L20 12L6 20Z'})),launching?'Starting…':'Play Bay Rush'),play,{disabled:launching}),
   h('footer',{id:'brand'},h('svg',{viewBox:'0 0 42 22','aria-hidden':true},
@@ -1773,7 +1777,7 @@ const Pause=React.memo(PausePanel,sameFields(['playing','finished','heading','me
 function App(){
  const state=React.useSyncExternalStore(subscribe,getState);
  return h(React.Fragment,null,h(Header,{state}),h(state.playing?HUD:Home,{state}),
-  !state.playing&&ReactDOM.createPortal(h(PlayerList,{key:pilot+pickerVisit}),players),
+  !state.playing&&ReactDOM.createPortal(h(PlayerList,{key:pickerMode+':'+pickerVisit}),players),
   ReactDOM.createPortal(h(Pause,{state}),modal),
   ReactDOM.createPortal(h(Settings,{state}),mixer))
 }

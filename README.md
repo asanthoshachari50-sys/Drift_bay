@@ -8,7 +8,7 @@ Follow the stars around rocks. Each eight stars without a hit raises the multipl
 
 ### Player profiles
 
-Select Play Bay Rush or the trophy, enter a nickname and select Play, or choose Play as guest. Higher personal bests rank first; tied scores share a rank. Guest points are displayed for the current run only, never written to storage or submitted. Legacy guest score keys are removed on load. Named local profile data remains on the device; only server-verified scores enter the global leaderboard.
+Select Play Bay Rush, enter a nickname and select Play, or choose Play as guest. No saved player shortcuts appear. Open the separate trophy button to view standings. Higher personal bests rank first; tied scores share a rank. Guest points are displayed for the current run only, never written to storage or submitted. Legacy guest score keys are removed on load. Named local profile data remains on the device; only server-verified scores enter the global leaderboard.
 
 ## Vercel: global leaderboard
 
