@@ -1689,9 +1689,9 @@ function Header({state:s}){
   active?icon('pause','Pause','M8 6V18M16 6V18',info):icon('help','How to play','M8 8a4 4 0 1 1 6 3.5Q12 12 12 14M12 18v.3',info))
 }
 function Home({state:s}){
- const data=stats(pilot),caption='One life · '+(data.count?'Best '+data.best.toLocaleString()+' pts · '+data.meters+' m':'Endless water');
+ const data=stats(pilot),caption=data.count?'Best '+data.best.toLocaleString()+' pts · '+data.meters+' m':null;
  return h('main',null,
-  h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay')),h('p',{id:'record'},caption)),
+  h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay')),caption&&h('p',{id:'record'},caption)),
   button('play',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
    h('path',{fill:'currentColor',d:'M6 4L20 12L6 20Z'})),launching?'Starting…':'Play Bay Rush'),play,{disabled:launching}),
   h('footer',{id:'brand'},h('svg',{viewBox:'0 0 42 22','aria-hidden':true},
