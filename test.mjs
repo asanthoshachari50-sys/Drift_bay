@@ -112,3 +112,64 @@ try{
  globalThis.fetch=nativeFetch;
  if(oldBoard)process.env.BAY_BOARD=oldBoard
 }
+
+// Drive the compiled game at 60 Hz, then verify the recorded controls independently.
+const compiled=readFileSync('lib/ranked-worker.mjs','utf8');
+const engine=compiled.slice(compiled.indexOf('function replay('),compiled.indexOf('const headers='));
+const replay=Function(engine+';return replay')();
+const drive=Function('courseSeed','strategy','assert',engine.slice(engine.indexOf('{')+1,engine.indexOf(' let j=0;'))+`
+ const moves=[];
+ let last=-100,hunts=0,bends=0,attempted=false;
+ for(let i=0;i<6000;i++){
+  const row=rows.find(r=>!r.passed);
+  const eta=(row.at-distance-.12)/(speed*1.54);
+  function act(a){moves.push([i,a]);applyMove(a)}
+  const target=(!hunts&&row.hunt&&strategy!=='avoid')?-1:row.safe;
+  if(i<5400){
+   if(!row.jump&&lane!==target&&eta<.86&&i-last>=10){
+    act(Math.sign(target-lane));last=i
+   }
+   if(row.jump&&eta<=.43&&flight<0)act('up');
+   if(!attempted&&row.hunt&&eta<=.43){
+    attempted=true;
+    if(strategy==='vault')act('up');
+    if(strategy==='shield')act('down')
+   }
+  }
+  const score=runStep(1/60);
+  if(row.passed){
+   if(row.hunt){
+    hunts++;
+    if(hunts===1&&strategy==='vault')assert.equal(feedback,'Shark vault  +200');
+    if(hunts===1&&strategy==='shield')assert.equal(feedback,'Shield save!')
+   }
+   if(row.turn)bends++
+  }
+  if(score)return {score,moves,ticks:i+1,hunts,bends,cause:display.cause}
+ }
+ throw Error('Expected eventual collision')
+`);
+for(const seed of [1,18,99,372,271828,4294967295]){
+ for(const strategy of ['avoid','vault','shield','hit']){
+  const result=drive(seed,strategy,assert);
+  if(strategy==='hit')assert.equal(result.cause,'Shark encounter');
+  else assert(result.ticks>=5400&&result.hunts>=5&&result.bends>=10,JSON.stringify([seed,strategy,result.ticks,result.cause]));
+  assert.equal(replay(seed,result.moves,result.ticks),result.score)
+ }
+}
+console.log('24 seeded shark, bend, shield and replay simulations passed');
+const source=readFileSync('index.html','utf8');
+const draw=Function('paint','range','d','assert',`
+ const {PI,sin,cos,min,max}=Math,clamp=(l,x,h)=>max(l,min(h,x));
+ const spacing=.81,clock=1.7,distance=21,reduced=false,tokens=[];
+ const rows=[{at:distance+d,blocked:[-1,1],fins:[-1,1]},
+  {at:distance+d+7,turn:true,safe:1,blocked:[-1,0],fins:[]}];
+ let count=0;
+ function face3(c,pts){assert(pts.flat().every(Number.isFinite));count++}
+ function screenPoint(u,y,z){return [u/(4+z),y/(4+z)]}
+ function poly(c,...pts){assert(pts.every(Number.isFinite));count++}
+ ${source.slice(source.indexOf('function course(){'),source.indexOf('function glowLights'))}
+ course();assert(count>270);
+`);
+for(const gl of [true,false])for(const width of [.78,1.35,4.5])for(const depth of [.2,3,9])draw(gl,width,depth,assert);
+console.log('18 shark and turn geometry checks passed');
