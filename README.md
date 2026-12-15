@@ -8,11 +8,19 @@ Follow the stars around rocks. Each eight stars without a hit raises the multipl
 
 ### Player profiles
 
-Open the trophy at the top left, add a nickname, then play. Finish a run to enter the leaderboard. Higher scores come first. Ties share a rank and sort alphabetically. Guest runs stay off both boards. The browser remembers each local profile’s best distance and five recent scores. Anyone using that browser can switch profiles.
+Select Play Bay Rush or the trophy, enter a nickname and select Play, or choose Play as guest. Higher personal bests rank first; tied scores share a rank. Guest points are displayed for the current run only, never written to storage or submitted. Legacy guest score keys are removed on load. Named local profile data remains on the device; only server-verified scores enter the global leaderboard.
+
+## Vercel: global leaderboard
+
+1. Connect this repository to the existing Vercel project and use the root directory, Other framework, and the repository's `vercel.json` build configuration.
+2. Connect a PostgreSQL database (e.g. through Vercel Marketplace) and set its pooled connection string as `DATABASE_URL` in Production. Keep the value server-side. The API creates its two tables and indexes automatically; the database role needs create permission on first use.
+3. Redeploy the production branch. Open `/api/board` and confirm it returns JSON with `rows`, then finish a named run and check the board in a second browser or incognito window. Play as guest and confirm no additional row or guest local storage key appears.
+
+The board is public and refreshes when opened and every 15 seconds while visible. Named profiles use a random, secure, HttpOnly browser cookie, not a login; a nickname is claimed by the first verified run and cannot be recovered on another browser if the cookie is lost. Five ranked names per browser. No cookie is issued by the public board endpoint; guest gameplay never calls ranked start or finish. Named runs that cannot be verified stay unranked. Do not treat replay verification as complete bot protection. Use provider-side abuse controls before large public launches.
 
 ### Shared rankings on Sites
 
-The hosted edition shows the top 100 verified personal bests. Up to five nicknames can rank per signed-in account. The first verified run claims a nickname for that account. Only nicknames, points and ranks are returned by the standings endpoint. Existing browser scores never enter the shared board.
+The Sites hosted edition shows the top 100 verified personal bests publicly. Up to five nicknames can rank per signed-in account. The first verified run claims a nickname for that account. Only nicknames, points and ranks are returned by the standings endpoint. Existing browser scores never enter the shared board.
 
 The server issues a single-use run ID with a course seed and calculates scores from timed inputs using the same 60 Hz simulation as the game. Starting another ranked run replaces the previous ticket for that account. Ranked runs allow 15 minutes of simulation, 30 minutes including pauses, 6,000 controls and 20 inputs per second. Failed checks and offline runs remain local. Replay verification cannot rule out automation.
 

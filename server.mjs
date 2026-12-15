@@ -38,8 +38,6 @@ async function handle(req,{DB}){
   if(path==='/react-18.3.1.js')return new Response(REACT,{headers:{...headers,'Content-Type':'text/javascript'}})
  }
  if(!['/api/board','/api/start','/api/finish'].includes(path))return reject(404);
- const owner=req.headers.get('oai-authenticated-user-id');
- if(!owner)return reject(401,'Sign in for rankings');
  if(path==='/api/board'){
   if(req.method!=='GET')return reject(405);
   const {results}=await DB.prepare('SELECT name,best FROM leaders ORDER BY best DESC,handle LIMIT 100').all();
@@ -49,6 +47,8 @@ async function handle(req,{DB}){
    return {name,best,rank}
   })})
  }
+ const owner=req.headers.get('oai-authenticated-user-id');
+ if(!owner)return reject(401,'Choose a named player for rankings');
  if(req.method!=='POST')return reject(405);
  if(req.headers.get('origin')!==origin)return reject(403);
  if(req.headers.get('content-type')!=='application/json')return reject(415);
