@@ -8,15 +8,23 @@ Follow the stars around rocks. Each eight stars without a hit raises the multipl
 
 ### Player profiles
 
-Tap Guest in the top left to add a nickname or switch players. Each player has a personal best, longest distance, run count and five recent scores. Profiles are shared by everyone using this browser on this site. They have no password or cloud sync. Clearing site data removes them. Older three-life records are kept separate.
+Open the trophy at the top left, add a nickname, then play. Finish a run to enter the leaderboard. Higher scores come first. Ties share a rank and sort alphabetically. Guest runs stay off both boards. The browser remembers each local profile’s best distance and five recent scores. Anyone using that browser can switch profiles.
+
+### Shared rankings on Sites
+
+The hosted edition shows the top 100 verified personal bests. Up to five nicknames can rank per signed-in account. The first verified run claims a nickname for that account. Only nicknames, points and ranks are returned by the standings endpoint. Existing browser scores never enter the shared board.
+
+The server issues a single-use run ID with a course seed and calculates scores from timed inputs using the same 60 Hz simulation as the game. Starting another ranked run replaces the previous ticket for that account. Ranked runs allow 15 minutes of simulation, 30 minutes including pauses, 6,000 controls and 20 inputs per second. Failed checks and offline runs remain local. Replay verification cannot rule out automation.
+
+Run `node build.mjs && node test.mjs` on Node 24. The Worker requires a D1 binding named DB with the schema from drizzle/0000_board.sql and the trusted Sites identity gateway. Never trust user-supplied identity headers on a standalone host.
 
 Later sections bring faster speeds, tighter spacing and less predictable barriers. Three consecutive green gates give a short tailwind.
 
-Watch for diagonal star trails as you pick up speed. Swipe twice to cross from one outside lane to the other. A jump earns 50 points, or 150 if you reach the peak over the obstacle. Clear a 210 m channel without contact for another 250 points. A shield protects your hearts but a collision still breaks a clean channel.
+Watch for diagonal star trails as you pick up speed. Swipe twice to cross from one outside lane to the other. A jump earns 50 points, or 150 if you reach the peak over the obstacle. Clear a 210 m channel without contact for another 250 points. A shield protects your boat but a collision still breaks a clean channel.
 
 Keep `index.html` and `react-18.3.1.js` together and open the HTML file in a modern browser.
 
-## Hosting
+## GitHub Pages (local standings only)
 
 Serve both files from the same directory. No build step, API key or database is required.
 
