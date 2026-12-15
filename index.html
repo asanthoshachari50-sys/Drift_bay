@@ -818,9 +818,21 @@ function localRanks(){
   return {name,best,rank}
  })
 }
+let browserKey;
+function rankedKey(){
+ if(!browserKey){
+  const saved=readLocal('device-key','');
+  browserKey=typeof saved==='string'&&/^[a-f0-9]{64}$/.test(saved)?saved:
+   Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(saved!==browserKey)saveLocal('device-key',browserKey)
+ }
+ return browserKey
+}
 async function api(path,data){
+ const headers={'Content-Type':'application/json'};
+ if(data&&location.hostname.endsWith('.chatgpt.site'))headers['X-Bay-Player']=rankedKey();
  const response=await fetch('/api/'+path,{method:data?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(12000),
-  headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
+  headers,body:data?JSON.stringify(data):undefined});
  if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Board unavailable');
  const result=await response.json();
  if(!response.ok)throw Error(result.error||'Board unavailable');
@@ -834,7 +846,7 @@ async function refreshBoard(){
   const result=await api('board');
   if(id!==revision)return;
   board=result.rows;boardStatus=''
- }catch{if(id===revision)boardStatus='Could not refresh. Reopen to retry.'}
+ }catch{if(id===revision)boardStatus='Scores unavailable. Tap Refresh rankings to retry.'}
  publish()
 }
 let boardTimer,pickerMode='play';
@@ -873,7 +885,7 @@ async function submitRun(){
   const result=await api('finish',{...run,ticks:tickNo});
   notice='Score verified · Rank #'+result.rank+' · Best '+result.best.toLocaleString()+' pts';
   // Fetch the authoritative board even if the player has not opened it yet.
-  await refreshBoard();
+  void refreshBoard();
  }catch(e){
   notice='Score could not be confirmed · '+(e.name==='Error'?e.message:'Leaderboard unavailable')+'. Check the leaderboard before playing again.';
  }finally{
@@ -891,8 +903,8 @@ function PlayerList(){
   playSelected(existing||name)
  }
  if(pickerMode==='play')return h(React.Fragment,null,
-  h('h2',{id:'playersTitle'},'Ready to race?'),
-  h('p',null,'Enter a name to compete for a place on the leaderboard. Your name and best score will be public.'),
+  h('h2',{id:'playersTitle'},'Play Bay Rush'),
+  h('p',null,'Choose a nickname for the public leaderboard. Use this browser to beat your best.'),
   h('form',{onSubmit:add},h('input',{name:'nickname',maxLength:20,placeholder:'Your player name','aria-label':'Player name',autoComplete:'off',required:true,disabled:launching}),
    h('button',{type:'submit',disabled:launching},launching?'Starting…':'Play')),
   error&&h('small',{role:'alert'},error),
