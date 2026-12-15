@@ -143,6 +143,19 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb54a;outline-offse
 #life{padding:4px 10px}
 @media(max-width:440px){header{gap:5px}header button{min-width:38px;height:40px}#pilot{padding:0 9px}#score{font-size:14px;padding:9px}#life{padding:6px}}
 @media(max-height:500px){#title #record{display:none}#pilot{max-width:24vw}#players .list{max-height:35vh}}
+#players{width:min(418px,95vw);padding:22px}
+#players .list{max-height:32dvh;min-height:52px}
+.standing{display:grid;grid-template-columns:44px 1fr auto;align-items:center;text-align:left;padding:12px 8px;gap:5px;border-bottom:1px solid #7397af40;font-size:14px;font-variant-numeric:tabular-nums}
+.standing strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank{color:inherit;opacity:.8}
+.standing:first-child .rank{background:#ffcf76;border-radius:20px;color:#103e58;text-align:center;padding:4px;opacity:1}
+.mine,.verified{background:#25bfaa22;border-radius:12px}
+.verified{padding:6px;font-size:14px}
+.switchers{display:flex;gap:6px;overflow:auto;padding:4px 2px}
+.switchers button{width:auto;flex:none;padding:0 14px;box-shadow:none;background:#d9f2f4;font-size:14px;height:36px}
+.switchers button[aria-pressed=true]{color:white;background:#123f59;border:1px solid #84c9d6}
+#players small{line-height:1.5}
+@media(max-width:375px){#pilot{font-size:12px;gap:3px;padding:0 6px}#players{padding:15px}}
 </style>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
 <div id="ui"></div>
@@ -734,7 +747,7 @@ function saveLocal(key,value){
  catch{persistent=false}
 }
 const roster=readLocal('players',[]);
-const names=new Set([guest,...(Array.isArray(roster)?roster:[]).filter(n=>typeof n==='string'&&n.length<=20&&n.trim())]);
+const names=new Set([guest,...(Array.isArray(roster)?roster:[]).filter(n=>n&&nickname(n)===n)]);
 let pilot=readLocal('selected',guest);
 if(!names.has(pilot))pilot=guest;
 const scores=new Map();
@@ -760,26 +773,97 @@ function finishScore(total,meters){
  saveLocal('stats:'+pilot,data);
  return high
 }
+const shared=document.documentElement.hasAttribute('data-ranked');
+let tickNo=0,elapsed=0,courseSeed=1,attempt=null,launching=false,notice='',board=[],boardStatus='',revision=0;
+function courseRandom(){
+ courseSeed=(Math.imul(courseSeed,1664525)+1013904223)>>>0;
+ return courseSeed/4294967296
+}
+function nickname(value){
+ if(typeof value!=='string')return '';
+ const n=value.normalize('NFKC').trim().replace(/ +/g,' ');
+ return /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,19}$/u.test(n)?n:''
+}
+function localRanks(){
+ const entries=[...names].filter(n=>n!==guest&&stats(n).count&&stats(n).best)
+ .sort((a,b)=>stats(b).best-stats(a).best||a.localeCompare(b));
+ let rank=0;
+ return entries.map((name,i)=>{
+  const best=stats(name).best;
+  if(!i||best!==stats(entries[i-1]).best)rank=i+1;
+  return {name,best,rank}
+ })
+}
+async function api(path,data){
+ const response=await fetch('/api/'+path,{method:data?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(5000),
+  headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
+ if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Board unavailable');
+ const result=await response.json();
+ if(!response.ok)throw Error(result.error||'Board unavailable');
+ return result
+}
+async function refreshBoard(){
+ if(!shared)return;
+ const id=++revision;
+ boardStatus='Loading scores…';publish();
+ try{
+  const result=await api('board');
+  if(id!==revision)return;
+  board=result.rows;boardStatus=''
+ }catch{if(id===revision)boardStatus='Could not refresh. Reopen to retry.'}
+ publish()
+}
+function openPlayers(){
+ players.showModal();refreshBoard()
+}
+async function launch(){
+ if(launching)return;
+ launching=true;notice='';attempt=null;publish();
+ if(shared&&pilot!==guest){
+  try{
+   const result=await api('start',{name:pilot});
+   attempt={id:result.id,moves:[]};courseSeed=result.seed
+  }catch(e){notice='Local run · '+(e.name==='Error'?e.message:'Board unavailable')}
+ }
+ if(!attempt)courseSeed=Math.floor(Math.random()*4294967296);
+ launching=false;tickNo=0;elapsed=0;modal.close();start(true);
+ if(document.hidden)info()
+}
+async function submitRun(){
+ const run=attempt;
+ if(!run)return;
+ notice='Checking your run…';
+ try{
+  const result=await api('finish',{...run,ticks:tickNo});
+  if(run===attempt)notice='Rank #'+result.rank+' · Best '+result.best.toLocaleString()+' pts';
+  if(players.open)refreshBoard()
+ }catch(e){if(run===attempt)notice='Local only · '+(e.name==='Error'?e.message:'Board unavailable')}
+ publish()
+}
 function PlayerList(){
  const [error,setError]=React.useState('');
- const data=stats(pilot);
+ const data=stats(pilot),rows=shared?board:localRanks();
  function add(e){
   e.preventDefault();
-  const name=e.target.elements.nickname.value.normalize('NFC').trim().replace(/\s+/g,' ');
-  if(!name||name.length>20)return setError('Enter a name of 1–20 characters.');
-  if([...names].some(n=>n.toLowerCase()===name.toLowerCase()))return setError('That player already exists. Select them above.');
+  const name=nickname(e.target.elements.nickname.value);
+  if(!name)return setError('Start with a letter or number. Use letters, numbers, spaces, _ or -.');
+  if([...names].some(n=>n.toLowerCase()===name.toLowerCase()))return setError('That player already exists. Select them below.');
   choose(name)
  }
  return h(React.Fragment,null,
-  h('h2',{id:'playersTitle'},'Choose your captain'),
-  h('p',null,persistent?'Scores stay in this browser. Anyone using it can switch players.':'Storage unavailable. Scores last until you reload.'),
-  h('div',{className:'list'},[pilot,...[...names].filter(n=>n!==pilot)].map(n=>
-   h('button',{key:n,type:'button',className:'pilotRow','aria-pressed':n===pilot,onClick:()=>choose(n)},
-    h('strong',null,n),h('span',null,'★ '+stats(n).best.toLocaleString()+' · '+stats(n).meters+' m')))),
-  data.count>0&&h('div',{id:'recent'},data.count+(data.count===1?' run':' runs'),h('small',null,'Latest scores · '+data.recent.join(' / '))),
-  h('form',{onSubmit:add},h('input',{name:'nickname',maxLength:20,placeholder:'New player name','aria-label':'New player name',autoComplete:'off'}),
+  h('h2',{id:'playersTitle'},'Leaderboard'),
+  h('p',null,shared?'Top 100 · Verified personal bests':'On this browser · Personal bests'),
+  boardStatus&&h('small',{role:'status'},boardStatus),
+  h('div',{className:'list'},rows.length?rows.map(({name,best,rank})=>
+   h('div',{key:name,className:'standing'+(name===pilot?' mine':'')},
+    h('span',{className:'rank'},'#'+rank),h('strong',null,name),h('span',null,best.toLocaleString()+' pts'))):
+   !boardStatus&&h('p',null,'Finish a run with a name to take first place.')),
+  h('form',{onSubmit:add},h('input',{name:'nickname',maxLength:20,placeholder:'Your nickname','aria-label':'New player name',autoComplete:'off'}),
    h('button',{type:'submit'},'Add player')),
   error&&h('small',{role:'alert'},error),
+  h('small',null,shared?'Named runs share your best score here. Up to five names per account. Guest stays local.':'Guest stays off the board. Scores are stored on this device.'),
+  h('div',{className:'switchers'},[...names].map(n=>h('button',{key:n,type:'button','aria-pressed':n===pilot,onClick:()=>choose(n)},n))),
+  data.count>0&&h('div',{id:'recent'},pilot+' · '+data.meters+' m best',h('small',null,'Recent · '+data.recent.join(' / '))),
   h('button',{className:'close',onClick:()=>players.close()},'Done'))
 }
 function resetRun(){
@@ -837,11 +921,11 @@ function addRow(){
  const n=rowIndex++,at=nextRow;
  // Start with a guided dodge and jump. No two jumps share adjacent rows.
  const previous=rows[rows.length-1],before=safeLane;
- const jump=n===1||n===5||(n>6&&!previous?.jump&&(n%5===0||Math.random()<.27));
- const breaker=jump&&(n===5||(n>6&&Math.random()<.52));
+ const jump=n===1||n===5||(n>6&&!previous?.jump&&(n%5===0||courseRandom()<.27));
+ const breaker=jump&&(n===5||(n>6&&courseRandom()<.52));
  // Wide slaloms are marked early with a diagonal trail through the middle.
- const cross=!jump&&n>=8&&before!==0&&!previous?.cross&&Math.random()<.42;
- if(!jump)safeLane=n===0?-1:cross?-before:before===0?(Math.random()<.5?-1:1):0;
+ const cross=!jump&&n>=8&&before!==0&&!previous?.cross&&courseRandom()<.42;
+ if(!jump)safeLane=n===0?-1:cross?-before:before===0?(courseRandom()<.5?-1:1):0;
  let blocked=jump?[]:n===0?[0]:[-1,0,1].filter(i=>i!==safeLane);
  if(n<5&&!jump&&n%3===2)blocked=[before];
  if(!jump&&n>1&&n%3!==1)gates.push({at,p:safeLane*spacing});
@@ -852,11 +936,18 @@ function addRow(){
   tokens.push({at:at-4.8+j*1.18,p:path*spacing,kind,high:jump&&j>=3})
  }
  // Even at peak boost there is enough recovery time between jump rows.
- nextRow+=max(6.35,9.5-n*.17)+(jump?.42:0)+(Math.random()-.5)*min(.75,n*.07)
+ nextRow+=max(6.35,9.5-n*.17)+(jump?.42:0)+(courseRandom()-.5)*min(.75,n*.07)
 }
 function flash(msg,duration=1){feedback=msg;feedbackUntil=age+duration}
 function moveRun(action){
  if(!playing||finished||modal.open||mixer.open)return;
+ if(attempt){
+  if(attempt.moves.length>=6000){attempt=null;notice='Local score · Input limit reached'}
+  else attempt.moves.push([tickNo,action])
+ }
+ applyMove(action)
+}
+function applyMove(action){
  if(action==='up'){
   if(flight>=0)return;
   cue('jump');launchSpeed=3.55;flight=0;lastJump=age;jumps++;spray(false)
@@ -953,7 +1044,7 @@ function runStep(dt){
   display.message=pilot+' · '+total.toLocaleString()+' pts · '+meters+' m\n'+display.cause+' · Best '+stats(pilot).best.toLocaleString()+' pts'+
    (perfect||clears?'\nPerfect jumps '+perfect+' · Clean channels '+clears:'')+
    (persistent?'':'\nScores are only available this session.');
-  display.resume='Run again';openPanel()
+  display.resume='Run again';submitRun();openPanel()
  }
 }
 // All course geometry shares one projection in WebGL and Canvas.
@@ -1539,9 +1630,9 @@ function frame(now){
   if(!reduced||playing)clock+=dt;
   if(playing){
    // Keep collisions and steering consistent when rendering stalls.
-   const steps=Math.ceil(dt*60),tick=dt/steps;
-   for(let i=0;i<steps&&!finished;i++){
-    runStep(tick)
+   elapsed+=dt;
+   while(elapsed>=1/60&&!finished){
+    elapsed-=1/60;tickNo++;runStep(1/60)
    }
   }
   if(paint){
@@ -1566,11 +1657,11 @@ const presets={'Gentle':{water:76,engine:24,fx:52},'Water only':{water:78,engine
 const controls={water:'Water',engine:'Engine',fx:'Game effects'};
 function play(){
  if(soundChoice==='on')enableAudio();
- start(true)
+ launch()
 }
-function restart(){modal.close();start(true)}
+function restart(){launch()}
 function resume(){if(finished)restart();else modal.close()}
-function home(){modal.close();start(false)}
+function home(){if(!launching){modal.close();start(false)}}
 function adjust(patch){
  Object.assign(levels,patch);mix();remember()
 }
@@ -1588,8 +1679,8 @@ function Header({state:s}){
  const active=s.playing;
  return h('header',null,
   !active?button('pilot',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
-   h('circle',{cx:12,cy:7,r:4}),h('path',{d:'M4 21v-2a8 6 0 0 1 16 0v2'})),h('span',null,pilot)),
-   ()=>players.showModal(),{'aria-label':'Switch player, '+pilot,title:'Switch player'}):h('span',{id:'score'},s.score),
+   h('path',{d:'M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M8 21h8'})),h('span',null,pilot===guest?'Leaderboard':pilot)),
+   openPlayers,{disabled:launching,'aria-label':'Leaderboard and players, '+pilot,title:'Leaderboard and players'}):h('span',{id:'score'},s.score),
   active&&h('span',{id:'life','aria-label':s.lives?'1 life':'Run ended'},s.life),
   !active&&icon('tune','Sound mixer','M5 3v5m0 5v8m7-18v10m0 5v3m7-18v3m0 5v10M5 8a2.5 2.5 0 1 0 .01 0M12 13a2.5 2.5 0 1 0 .01 0M19 6a2.5 2.5 0 1 0 .01 0',openMixer),
   !active&&icon('light',s.night?'Switch to daylight':'Switch to moonlight',s.night?
@@ -1602,7 +1693,7 @@ function Home({state:s}){
  return h('main',null,
   h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay')),h('p',{id:'record'},caption)),
   button('play',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
-   h('path',{fill:'currentColor',d:'M6 4L20 12L6 20Z'})),'Play Bay Rush'),play),
+   h('path',{fill:'currentColor',d:'M6 4L20 12L6 20Z'})),launching?'Starting…':'Play Bay Rush'),play,{disabled:launching}),
   h('footer',{id:'brand'},h('svg',{viewBox:'0 0 42 22','aria-hidden':true},
    h('path',{d:'M2 18 12 4l9 13 9-13 10 14M10 18l5-7m12 0 5 7M16 6l5-4 5 4'})),'Maara Studios'))
 }
@@ -1618,7 +1709,8 @@ function HUD({state:s}){
 function PausePanel({state:s}){
  return h(React.Fragment,null,
   h('h2',{id:'panelTitle'},s.heading),h('p',{style:{whiteSpace:'pre-line',overflowWrap:'anywhere'}},s.message),
-  button('resume',s.resume,resume),
+  s.finished&&s.notice&&h('p',{role:'status',className:'verified'},s.notice),
+  button('resume',s.launching?'Starting…':s.resume,resume,{disabled:s.launching}),
   s.playing&&!s.finished&&button('restart','Restart',restart),
   !s.finished&&button('pauseMix','Sound mixer',openMixer),
   s.playing&&button('home','Return to bay',home))
@@ -1637,7 +1729,7 @@ function Mixer({state:s}){
   button('done','Done',()=>mixer.close()))
 }
 function snapshot(){
- return {...display,...levels,on:soundChoice==='on',playing,night,lives,finished}
+ return {...display,...levels,on:soundChoice==='on',playing,night,lives,finished,notice,launching}
 }
 let current=snapshot(),listener;
 function subscribe(fn){listener=fn;return ()=>{listener=null}}
@@ -1648,7 +1740,7 @@ function publish(){
 // Avoid reconciling the settings and pause dialogs on each score tick.
 const sameFields=keys=>(prev,next)=>keys.every(k=>prev.state[k]===next.state[k]);
 const Settings=React.memo(Mixer,sameFields(['water','engine','fx','on','error']));
-const Pause=React.memo(PausePanel,sameFields(['playing','finished','heading','message','resume']));
+const Pause=React.memo(PausePanel,sameFields(['playing','finished','heading','message','resume','notice','launching']));
 function App(){
  const state=React.useSyncExternalStore(subscribe,getState);
  return h(React.Fragment,null,h(Header,{state}),h(state.playing?HUD:Home,{state}),
