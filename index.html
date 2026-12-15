@@ -165,6 +165,15 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb54a;outline-offse
 <script src="./react-18.3.1.js"></script>
 <script>
 'use strict';
+// Vercel Web Analytics: only the public production game, not local or Sites builds.
+(function initVercelAnalytics(){
+ if(location.protocol!=='https:'||location.hostname!=='driftbay.vercel.app'||document.documentElement.hasAttribute('data-ranked'))return;
+ window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};
+ const script=document.createElement('script');
+ script.async=true;
+ script.src='/_vercel/insights/script.js';
+ document.head.appendChild(script);
+})();
 const $=s=>document.querySelector(s),canvas=$('#hud'),ctx=canvas.getContext('2d'),modal=$('dialog');
 const {sin,cos,PI,min,max,abs}=Math,clamp=(a,x,b)=>max(a,min(x,b));
 let W,H,F,horizon,range,clock=0,distance=0,x=0,aim=0,playing=false,points=0,age=0,sparks=[],keys={},audio,enabled=false;
