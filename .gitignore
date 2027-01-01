@@ -3,3 +3,5 @@ public/
 dist/
 .vercel/
 .env*
+
+!.env.example
