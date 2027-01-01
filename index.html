@@ -1,8 +1,14 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Drift Bay · Bay Rush</title>
-<meta name="description" content="One life on the open water. Pilot a tugboat past rocks and breaking waves, chase stars and beat your personal best in Bay Rush.">
+<!-- SEO:START -->
+<title>Drift Bay – Play Online | Official Game</title>
+<meta name="description" content="Play Drift Bay, the official online tugboat arcade game by Amarambedu Santhosh. Dodge rocks and waves, collect stars and beat your personal best.">
+<meta name="author" content="Amarambedu Santhosh">
+<link rel="canonical" href="https://driftbay.vercel.app/">
+<!-- SEO:END -->
 <meta name="theme-color" content="#103e58">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#103e58;font:600 16px system-ui,sans-serif;background:#9fe5fb;user-select:none;overflow:hidden}
@@ -178,9 +184,33 @@ header button,#sound[aria-label="Mute sound"]{min-width:44px;height:44px;backgro
 #pilot{max-width:none;min-width:0}
 @media(max-width:360px){header{gap:5px}header button,#sound[aria-label="Mute sound"]{min-width:40px;height:44px}#pilot{padding:0 8px}#score{padding:9px 8px}#life{padding:3px}}
 @media(orientation:landscape) and (max-height:500px){#route{top:max(12px,env(safe-area-inset-top));padding:5px 10px}#score{max-width:29vw}#ability{left:auto;right:max(12px,env(safe-area-inset-right));transform:none}#tip{bottom:14px;max-width:45vw}}
+/* Home-only information: clickable links never appear over the active run. */
+#title .game-description{display:block;max-width:34rem;margin:clamp(7px,2vh,15px) auto 0;padding:0 16px;color:#fffdf2;font:600 clamp(12px,1.7vh,15px)/1.4 system-ui;text-shadow:0 1px 5px #031c30;letter-spacing:0}
+#brand{flex-direction:column;gap:4px;bottom:max(7px,env(safe-area-inset-bottom));font-size:11px;line-height:1.2;letter-spacing:normal;text-transform:none}
+#brand .studio-signature{display:flex;gap:8px;align-items:center;text-transform:uppercase;letter-spacing:.24em}
+#brand .developer-credit{font-size:11px;color:#fffdf2;font-weight:600;letter-spacing:0}
+#brand nav{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;pointer-events:auto}
+#brand nav a{color:#fffdf2;text-decoration:underline;text-underline-offset:3px;font-size:12px;font-weight:600;padding:4px 2px}
+#brand nav a:focus-visible{outline:2px solid #ffcf76;outline-offset:2px}
+#play{bottom:max(11vh,calc(env(safe-area-inset-bottom) + 78px))}
+#static-home .static-note{display:block;position:absolute;bottom:90px;text-align:center;width:100%;padding:0 12px;color:white;font-size:13px}
+@media(max-height:500px){#brand{gap:2px}#brand nav a{font-size:11px;padding:3px 2px}#play{bottom:max(73px,calc(env(safe-area-inset-bottom) + 67px))}#title .game-description{margin-top:6px;font-size:12px}}
+@media(orientation:landscape) and (max-height:500px) and (min-width:560px){#brand{display:grid;grid-template-columns:auto auto;justify-content:center;column-gap:10px}#brand nav{grid-column:1/-1}#play{bottom:max(55px,calc(env(safe-area-inset-bottom) + 48px))}}
 </style>
+</head>
+<body>
 <canvas id="scene" aria-hidden="true"></canvas><canvas id="hud" aria-label="A tugboat sailing through a mountain bay"></canvas>
-<div id="ui"></div>
+<div id="ui">
+  <main id="static-home">
+    <div id="title"><h1>Drift <em>Bay</em></h1><p class="game-description">Pilot a tugboat, dodge hazards, collect stars and chase your best score.</p></div>
+    <noscript><p class="static-note">Enable JavaScript to play Drift Bay in your browser.</p></noscript>
+    <footer id="brand">
+      <span class="studio-signature"><svg viewBox="0 0 42 22" aria-hidden="true"><path d="M2 18 12 4l9 13 9-13 10 14M10 18l5-7m12 0 5 7M16 6l5-4 5 4"/></svg>Maara Studios</span>
+      <small class="developer-credit">Created and Developed by Amarambedu Santhosh</small>
+      <nav aria-label="Game information"><a href="/about">About</a><a href="/developer">Developer</a><a href="/how-to-play">How to play</a><a href="/faq">FAQ</a></nav>
+    </footer>
+  </main>
+</div>
 <dialog aria-labelledby="panelTitle"></dialog>
 <dialog id="players" aria-labelledby="playersTitle"></dialog>
 <dialog id="mixer" aria-labelledby="mixTitle"></dialog>
@@ -1935,11 +1965,15 @@ function Header({state:s}){
 }
 function Home({state:s}){
  return h('main',null,
-  h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay'))),
+  h('div',{id:'title'},h('h1',null,'Drift ',h('em',null,'Bay')),
+   h('p',{className:'game-description'},'Pilot a tugboat, dodge hazards, collect stars and chase your best score.')),
   button('play',h(React.Fragment,null,h('svg',{viewBox:'0 0 24 24','aria-hidden':true},
    h('path',{fill:'currentColor',d:'M6 4L20 12L6 20Z'})),launching?'Starting…':'Play Bay Rush'),play,{disabled:launching}),
-  h('footer',{id:'brand'},h('svg',{viewBox:'0 0 42 22','aria-hidden':true},
-   h('path',{d:'M2 18 12 4l9 13 9-13 10 14M10 18l5-7m12 0 5 7M16 6l5-4 5 4'})),'Maara Studios'))
+  h('footer',{id:'brand'},
+   h('span',{className:'studio-signature'},h('svg',{viewBox:'0 0 42 22','aria-hidden':true},
+    h('path',{d:'M2 18 12 4l9 13 9-13 10 14M10 18l5-7m12 0 5 7M16 6l5-4 5 4'})),'Maara Studios'),
+   h('small',{className:'developer-credit'},'Created and Developed by Amarambedu Santhosh'),
+   h('nav',{'aria-label':'Game information'},[['/about','About'],['/developer','Developer'],['/how-to-play','How to play'],['/faq','FAQ']].map(([href,label])=>h('a',{href,key:href},label)))))
 }
 function HUD({state:s}){
  return h('main',null,
@@ -1999,5 +2033,7 @@ players.onclose=()=>{clearInterval(boardTimer);pickerVisit++;publish()};
 const root=ReactDOM.createRoot($('#ui'));
 ReactDOM.flushSync(()=>root.render(h(App)));
 requestAnimationFrame(frame)
-</script></html>
+</script>
+</body>
+</html>
 

@@ -68,3 +68,19 @@ Pause and choose Restart to reset a run without going back to the home screen.
 
 `App` subscribes to display changes with `useSyncExternalStore`. The game loop publishes a snapshot when HUD values change. Steering, physics, audio synthesis and canvas rendering stay outside React. `Home` owns the Maara Studios credit and unmounts during gameplay. `PausePanel` and `Mixer` use portals into native dialogs and React.memo to skip unrelated score changes.
 
+
+## Technical SEO and Google Search Console
+
+The official canonical origin is `https://driftbay.vercel.app`. The Vercel build generates independent HTML for `/`, `/about`, `/developer`, `/how-to-play`, and `/faq`, with real navigation links and visible developer credit on the home menu. There is no SPA fallback for unknown routes. Those pages share canonical metadata, a linked Schema.org VideoGame/WebSite/Person graph, and social previews featuring an actual game screenshot. The game logic is unchanged; the production scripts load in order using `defer`, and the content-hashed game bundle and pinned React bundle are cacheable. The informational pages load no JavaScript or game resources.
+
+To verify ownership and submit the sitemap:
+
+1. Open [Google Search Console](https://search.google.com/search-console) and add a **URL prefix** property for `https://driftbay.vercel.app/`.
+2. Choose the HTML tag verification method and copy **only** its content value.
+3. In the existing Vercel project's Settings → Environment Variables, create `GOOGLE_SITE_VERIFICATION` for Production with that value. Redeploy the production branch, then click Verify in Search Console. The token is generated into the HTML on build; no value or placeholder appears if it is unset.
+4. Submit `https://driftbay.vercel.app/sitemap.xml` in Search Console. Use URL Inspection on the homepage and the four linked pages to check crawlability and request indexing if needed.
+5. Monitor Page Indexing and Core Web Vitals once enough real-world traffic exists. The implementation does not guarantee ranking, a rich result, or an indexing date.
+
+Run `npm run build` to generate the production output in `public/` and `npm test` for both gameplay/scoring regression checks and SEO checks. Do not hand-edit generated files in `public/` or `lib/ranked-worker.mjs`. Edit page content/metadata in `seo/content.mjs` and the social assets in `seo/assets/`. The four information pages use `seo/site.css`.
+
+Vercel's clean URLs remove HTML extensions. Its preview deployments may be protected or noindexed by the platform independently of the app, and only the production hostname is the canonical origin.

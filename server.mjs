@@ -35,7 +35,10 @@ async function handle(req,{DB}){
  if(req.method==='GET'){
   if(path==='/'||path==='/index.html')return new Response(HTML,{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
    'Content-Security-Policy':"default-src 'self'; script-src 'self' 'sha256-"+HASH+"'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"}});
-  if(path==='/react-18.3.1.js')return new Response(REACT,{headers:{...headers,'Content-Type':'text/javascript'}})
+  if(path==='/react-18.3.1.js')return new Response(REACT,{headers:{...headers,'Content-Type':'text/javascript'}});
+  const asset=Object.hasOwn(SEO_ASSETS,path)?SEO_ASSETS[path]:null;
+  if(asset)return new Response(asset.binary?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body,
+   {headers:{...headers,'Content-Type':asset.type,'Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"}})
  }
  if(!['/api/board','/api/start','/api/finish'].includes(path))return reject(404);
  if(path==='/api/board'){
