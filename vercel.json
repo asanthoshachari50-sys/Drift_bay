@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "npm run build",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then export GOOGLE_SITE_VERIFICATION=\"${GOOGLE_SITE_VERIFICATION:-YPT1kta4TRFJNVAZpNHSGf6VQmQ8BQsk8IfPsrGDDQ4}\"; fi; npm run build",
   "outputDirectory": "public",
   "cleanUrls": true,
   "trailingSlash": false,
